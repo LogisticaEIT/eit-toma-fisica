@@ -502,7 +502,6 @@ def calcular_clasificacion_abcxyz(skus_lista, nac_rows, dict_maestro, bod, muest
         score = (val_fact * 0.65) + (val_inv * 0.35)
         xyz_let, cv_val = _extraer_variabilidad_xyz(info, saldo_b, val_fact)
         prov_s = _resolver_prov_sku(row_n, info)
-        prov_s = _resolver_prov_sku(row_n, info)
         items.append({
             "sku": sv,
             "score": score,
@@ -544,8 +543,6 @@ def calcular_clasificacion_abcxyz(skus_lista, nac_rows, dict_maestro, bod, muest
             "Saldo_Bod": it["saldo_bod"],
             "Costo_Unit": it["costo_u"],
             "CV": it["cv"],
-            "Proveedor": prov_s,
-            "PROVEEDOR": prov_s,
             "Proveedor": prov_s,
             "PROVEEDOR": prov_s,
             "Pct_Acum": round(pct_acum, 1),
@@ -1238,10 +1235,6 @@ def _formatear_celda_texto(val, col_name=""):
 
 def resolver_col_bodega(nac_rows, bod):
     bod_n = norm_bod(bod)
-    if nac_rows and len(nac_rows) > 0:
-        for i, h in enumerate(nac_rows[0]):
-            if norm_bod(h) == bod_n:
-                return i
     return MAPEO_BOD_COL.get(bod_n, 5)
 
 
