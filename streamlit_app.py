@@ -2244,14 +2244,14 @@ with tab_op:
     mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
 
     # Ordenar SKUs por prioridad ABCXYZ y aplicar filtro de segmento + lote diario
+    _ord_abc = {"AX":0,"AY":1,"AZ":2,"BX":3,"BY":4,"BZ":5,"CX":6,"CY":7,"CZ":8}
     skus_ordenados_abcxyz = sorted(
         skus_base,
         key=lambda s: (
-            mapa_abcxyz.get(s, {}).get("ABCXYZ", "CZ"),
-            float(mapa_abcxyz.get(s, {}).get("Score", 0.0)),
+            _ord_abc.get(mapa_abcxyz.get(s, {}).get("ABCXYZ", "CZ"), 9),
+            -float(mapa_abcxyz.get(s, {}).get("Score", 0.0)),
             s,
         ),
-        reverse=True,
     )
 
     f_abc_col, f_lote_col, f_btn_col = st.columns([1.6, 1.8, 1.4])
@@ -2283,8 +2283,8 @@ with tab_op:
     else:
         ini_idx = (int(lote_sel) - 1) * tam_lote_act
         fin_idx = ini_idx + tam_lote_act
-        skus_unicos = skus_seg[ini_idx:fin_idx]
-        rango_txt = f"Lote #{int(lote_sel)}/{total_lotes_seg} ({min(ini_idx + 1, len(skus_seg)) if skus_seg else 0}–{min(fin_idx, len(skus_seg))} de {len(skus_seg)})"
+        skus_unicos = skus_lote_pool[ini_idx:fin_idx]
+        rango_txt = f"Lote #{int(lote_sel)}/{total_lotes_seg} ({min(ini_idx + 1, len(skus_lote_pool)) if skus_lote_pool else 0}-{min(fin_idx, len(skus_lote_pool))} de {len(skus_lote_pool)})"
 
     if f_btn_col.button("Siguiente lote →", use_container_width=True, key=f"btn_sig_lote_{bod_norm}_{cap_v}"):
         st.session_state["lote_dia_idx"] = (int(lote_sel) % total_lotes_seg) + 1
