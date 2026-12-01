@@ -1045,12 +1045,9 @@ def armar_payload_gs(reg, tx_id):
     est_v = norm_est(reg.get("ESTADO", ""))
     ct_v = num_es(reg.get("COSTO TOTAL", 0), max_abs=1e11)
     cd_v = num_es(reg.get("COSTO DIF", 0), max_abs=1e11)
-    abc_v = norm_mayus_limpio(reg.get("ABCXYZ", ""))
-    mot_txt = str(reg.get("Motivo", "") or "").strip()
-    if abc_v:
-        mot_txt = f"[{abc_v}] {mot_txt}".strip()
-    if q_v < 0 and er_v not in ["", "NO_APLICA"]:
-        mot_txt = f"[{er_v}] {mot_txt}".strip()
+    er_txt = "" if er_v in ["", "NO_APLICA"] else str(er_v).strip()
+    mot_base = str(reg.get("Motivo", "") or "").strip()
+    mot_txt = f"[{er_txt}] {mot_base}".strip() if er_txt else mot_base
     bod_n = norm_bod(reg.get("Bodega", ""))
     sku_n = norm_mayus_limpio(reg.get("COD_SKU", ""))
     ubic_n = norm_mayus_limpio(reg.get("Ubicacion", ""))
@@ -1065,6 +1062,9 @@ def armar_payload_gs(reg, tx_id):
 
 
 def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
+    if not norm_bod(reg.get("Bodega", "")) or not norm_mayus_limpio(reg.get("COD_SKU", "")) or not norm_mayus_limpio(reg.get("Ubicacion", "")) or num_es(reg.get("Q", 0)) == 0:
+        log_err("GS bloqueado por registro incompleto o Q=0", origen="GS_GUARD")
+        return False, "incompleto", norm_mayus_limpio(reg.get("ID_Tx", ""))
     tx = norm_mayus_limpio(reg.get("ID_Tx", ""))
     if conocidos is None:
         conocidos = {norm_mayus_limpio(x.get("ID_Tx", "")) for x in leer_gs()} | ids_enviados()
@@ -1274,10 +1274,7 @@ def obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod, muestreo=True, reg
                 skus_set.add(sv)
                 if sv not in desc_map:
                     desc_map[sv] = next((v for k, v in dict_maestro.get(sv, {}).items() if "DESC" in k), "")
-    if not skus_set and dict_maestro:
-        for sv, info in dict_maestro.items():
-            skus_set.add(sv)
-            desc_map[sv] = next((v for k, v in info.items() if "DESC" in k), "")
+    # No inflar universo teorico con todo el maestro si la bodega no tiene saldo positivo
     if not skus_set and regs_respaldo:
         for r in regs_respaldo:
             if norm_bod(r.get("Bodega", "")) == bod_n:
@@ -1927,9 +1924,10 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     ciudades = ["Quito"] if bod_norm in ["01", "05", "5V"] else (["Guayaquil"] if bod_norm in ["03", "3V"] else (["Cuenca"] if bod_norm == "04" else ["Quito", "Guayaquil", "Cuenca", "Otras"]))
     ciudad_def = ciudades[0].upper()
 
-    f_ini = st.date_input("Desde:", value=date.today(), key="f_ini_in")
-    f_fin = st.date_input("Hasta:", value=date.today(), key="f_fin_in")
-    periodo_act = f"{f_ini.strftime('%Y-%m-%d')} al {f_fin.strftime('%Y-%m-%d')}"
+    f_ini = date(2026, 12, 1)
+    f_fin = date(2026, 12, 31)
+    periodo_act = "2026-12-01 al 2026-12-31"
+    st.caption(f"Periodo oficial fijo: `{periodo_act}`")
 
     st.markdown("---")
     st.caption("Muestreo Diario ABCXYZ (Lotes)")
