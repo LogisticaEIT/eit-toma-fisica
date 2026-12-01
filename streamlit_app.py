@@ -1241,6 +1241,11 @@ def _formatear_celda_texto(val, col_name=""):
 
 def resolver_col_bodega(nac_rows, bod):
     bod_n = norm_bod(bod)
+    if nac_rows and len(nac_rows) > 0 and nac_rows[0]:
+        for idx, h in enumerate(nac_rows[0]):
+            hn = norm_mayus_limpio(h)
+            if hn == bod_n or hn.endswith(" " + bod_n) or hn.startswith(bod_n + " ") or f"BOD {bod_n}" in hn or f"BODEGA {bod_n}" in hn:
+                return idx
     return MAPEO_BOD_COL.get(bod_n, 5)
 
 
@@ -1261,11 +1266,8 @@ def obtener_costo_nac_col_w(row):
     return 0.0
 
 
-def obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod, muestreo=True, regs_respaldo=None):
-    skus_set = set()
-    desc_map = {}
-    bod_n = norm_bod(bod)
-    idx_b = resolver_col_bodega(nac_rows, bod_n)
+def _escanear_nac_bod(nac_rows, dict_maestro, idx_b, usar_muestreo):
+    res_set, res_desc = set(), {}
     if nac_rows and len(nac_rows) > 1:
         for row in nac_rows[1:]:
             if not row or len(row) == 0 or row[0] is None:
@@ -1273,14 +1275,22 @@ def obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod, muestreo=True, reg
             sv = norm_mayus_limpio(row[0])
             if not sv or sv in ["NONE", "NAN"]:
                 continue
-            if not sku_habilitado_movimiento(row, muestreo=muestreo):
+            if not sku_habilitado_movimiento(row, muestreo=usar_muestreo):
                 continue
             saldo_bod = num_es(row[idx_b], max_abs=1e12) if idx_b < len(row) else 0.0
             if saldo_bod > 0:
-                skus_set.add(sv)
-                if sv not in desc_map:
-                    desc_map[sv] = next((v for k, v in dict_maestro.get(sv, {}).items() if "DESC" in k), "")
-    # No inflar universo teorico con todo el maestro si la bodega no tiene saldo positivo
+                res_set.add(sv)
+                if sv not in res_desc:
+                    res_desc[sv] = next((v for k, v in dict_maestro.get(sv, {}).items() if "DESC" in k), "")
+    return res_set, res_desc
+
+
+def obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod, muestreo=True, regs_respaldo=None):
+    bod_n = norm_bod(bod)
+    idx_b = resolver_col_bodega(nac_rows, bod_n)
+    skus_set, desc_map = _escanear_nac_bod(nac_rows, dict_maestro, idx_b, muestreo)
+    if not skus_set and muestreo:
+        skus_set, desc_map = _escanear_nac_bod(nac_rows, dict_maestro, idx_b, False)
     if not skus_set and regs_respaldo:
         for r in regs_respaldo:
             if norm_bod(r.get("Bodega", "")) == bod_n:
