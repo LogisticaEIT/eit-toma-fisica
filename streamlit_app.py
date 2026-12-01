@@ -456,19 +456,25 @@ def _resolver_prov_sku(row_n, info):
             return v
     return ""
 
-def _leer_per_abierto():
+def _leer_per_cfg():
+    def_ini, def_fin = "2026-12-01", "2026-12-31"
     try:
         pf=os.path.join(BASE_DIR,"periodo_estado.json")
         if os.path.exists(pf):
-            return bool(json.load(open(pf,encoding="utf-8")).get("per_abierto",False))
+            d=json.load(open(pf,encoding="utf-8"))
+            return bool(d.get("per_abierto",False)), str(d.get("f_ini",def_ini) or def_ini), str(d.get("f_fin",def_fin) or def_fin)
     except Exception:
         pass
-    return False
+    return False, def_ini, def_fin
 
-def _guardar_per_abierto(val):
+def _leer_per_abierto():
+    return _leer_per_cfg()[0]
+
+def _guardar_per_abierto(val, f_ini_str=None, f_fin_str=None):
     try:
         pf=os.path.join(BASE_DIR,"periodo_estado.json")
-        json.dump({"per_abierto":bool(val)},open(pf,"w",encoding="utf-8"))
+        _, cur_ini, cur_fin = _leer_per_cfg()
+        json.dump({"per_abierto":bool(val), "f_ini": f_ini_str or cur_ini, "f_fin": f_fin_str or cur_fin},open(pf,"w",encoding="utf-8"))
     except Exception:
         pass
 
@@ -1924,10 +1930,19 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     ciudades = ["Quito"] if bod_norm in ["01", "05", "5V"] else (["Guayaquil"] if bod_norm in ["03", "3V"] else (["Cuenca"] if bod_norm == "04" else ["Quito", "Guayaquil", "Cuenca", "Otras"]))
     ciudad_def = ciudades[0].upper()
 
-    f_ini = date(2026, 12, 1)
-    f_fin = date(2026, 12, 31)
-    periodo_act = "2026-12-01 al 2026-12-31"
-    st.caption(f"Periodo oficial fijo: `{periodo_act}`")
+    _, _p_ini_s, _p_fin_s = _leer_per_cfg()
+    _es_admin_per = (usuario.strip().lower() in {"jlogistica.eit@gmail.com", "alexpajaritoruiz@icloud.com"}) or bool(st.session_state.get("es_admin", False))
+    if _es_admin_per:
+        _d_ini = st.date_input("Desde (Admin):", value=date.fromisoformat(_p_ini_s), key="f_ini_adm")
+        _d_fin = st.date_input("Hasta (Admin):", value=date.fromisoformat(_p_fin_s), key="f_fin_adm")
+        if _d_ini.isoformat() != _p_ini_s or _d_fin.isoformat() != _p_fin_s:
+            _guardar_per_abierto(st.session_state.get("per_abierto", False), _d_ini.isoformat(), _d_fin.isoformat())
+        f_ini, f_fin = _d_ini, _d_fin
+    else:
+        f_ini = date.fromisoformat(_p_ini_s)
+        f_fin = date.fromisoformat(_p_fin_s)
+    periodo_act = f"{f_ini.strftime('%Y-%m-%d')} al {f_fin.strftime('%Y-%m-%d')}"
+    st.caption(f"Periodo oficial: `{periodo_act}`")
 
     st.markdown("---")
     st.caption("Muestreo Diario ABCXYZ (Lotes)")
