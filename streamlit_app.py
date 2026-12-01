@@ -198,7 +198,7 @@ st.session_state.setdefault("mem_regs", [])
 st.session_state.setdefault("pin_reverso_act", "7031")
 st.session_state.setdefault("cola_etiquetas", [])
 st.session_state.setdefault("cod_label_act", "LBL-EIT-A4")
-st.session_state.setdefault("fuente_gs_url", "")
+st.session_state.setdefault("fuente_gs_url", "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/export?format=csv")
 st.session_state.setdefault("sku_pend_scan", "")
 st.session_state.setdefault("scan_confirmado_cant", False)
 st.session_state.setdefault("ultimo_disparo_ts", 0.0)
@@ -1831,6 +1831,10 @@ def _parsear_filas_a_maestro_y_nac(filas):
 @st.cache_data(ttl=120, show_spinner=False)
 def cargar_fuente_gs_externa(url_gs):
     u = str(url_gs or "").strip()
+    if not u:
+        u = "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/export?format=csv"
+    if "/edit" in u and "/export" not in u:
+        u = u.split("/edit", 1)[0] + "/export?format=csv"
     if not u:
         return {}, []
     try:
