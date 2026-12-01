@@ -1,11 +1,14 @@
 # ==============================================================================
-# MÓDULO DE CUSTODIOS & TOMA FÍSICA: TomaFisicaApp.py (V7 gPro - Producción)
+# MÓDULO DE CUSTODIOS & TOMA FÍSICA: TomaFisicaApp.py (V9 gPro - ABCXYZ Producción)
 # ==============================================================================
 # COMANDO DE EJECUCIÓN EN CMD (WINDOWS 7 / PYTHON 3.8):
 # cd /d "D:\Bases\ADM LOG"
 # python -m streamlit run TomaFisicaApp.py --server.address 192.168.100.47 --server.port 8501 --server.fileWatcherType none --server.enableCORS false --server.enableXsrfProtection false
 # ==============================================================================
 # -*- coding: utf-8 -*-
+
+
+
 
 import os
 import json
@@ -28,7 +31,7 @@ import pandas as pd
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 st.set_page_config(
-    page_title="Toma Física & Muestreo V7 gPro",
+    page_title="Toma Física & Muestreo ABCXYZ V7 gPro",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -149,6 +152,10 @@ st.markdown(
     .chart-title {
         font-size: 17px !important; font-weight: 800 !important; color: #0F172A !important; margin-bottom: 8px;
     }
+    .abcxyz-badge {
+        display: inline-block; padding: 2px 8px; border-radius: 6px; font-weight: 800;
+        font-size: 12px; background: #1E293B; color: #FEF3C7; border: 1px solid #F59E0B;
+    }
     table.tf-table { width: 100%; border-collapse: collapse; background: #FFFFFF; }
     table.tf-table thead th {
         background-color: #0F172A !important; color: #FFFFFF !important; padding: 8px 10px !important;
@@ -198,6 +205,9 @@ st.session_state.setdefault("ultimo_disparo_ts", 0.0)
 st.session_state.setdefault("ultimo_disparo_firma", "")
 st.session_state.setdefault("ultimo_tx_resumen", "")
 st.session_state.setdefault("ultima_q_valida", 1)
+st.session_state.setdefault("lote_dia_idx", 1)
+st.session_state.setdefault("tamano_lote_dia", 100)
+st.session_state.setdefault("filtro_abcxyz_act", "TODOS")
 
 
 def norm_mayus_limpio(v):
@@ -282,7 +292,7 @@ CUSTODIO_BOD = {
 
 COLS_REP = [
     "Periodo", "ID_Tx", "Timestamp", "Correo_Usuario", "Ciudad", "Bodega",
-    "Ubicacion", "COD_SKU", "Q", "BOD/SKU", "Motivo", "Estado_Reverso",
+    "Ubicacion", "COD_SKU", "ABCXYZ", "Q", "BOD/SKU", "Motivo", "Estado_Reverso",
     "LINEA DE INVENTARIO", "PROVEEDOR", "ALTERNO", "DESCRIPCIÓN", "UNIDAD",
     "DIFERENCIA", "ESTADO", "COSTO UNITARIO", "COSTO TOTAL", "COSTO DIF", "QSA_Teorico",
 ]
@@ -295,6 +305,274 @@ def norm_bod(v):
         return ""
     s = str(v).strip().lstrip("'").replace(".0", "")
     return s.zfill(2) if s.isdigit() else s.upper()
+
+
+def num_es(v, max_abs=None):
+    if v is None:
+        return 0.0
+    if isinstance(v, (int, float)):
+        val = float(v)
+        if not math.isfinite(val):
+            return 0.0
+        if max_abs is not None and abs(val) > max_abs:
+            return 0.0
+        return val
+    s = str(v).strip().replace("USD", "").replace("$", "").replace(" ", "")
+    if not s or s.startswith("#") or s.upper() in ["NAN", "NONE", "NULL", "ERROR", "ERR"]:
+        return 0.0
+    if "," in s and "." in s:
+        if s.rfind(",") > s.rfind("."):
+            s = s.replace(".", "").replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    elif "," in s:
+        partes = s.split(",")
+        if len(partes) == 2 and len(partes[1]) == 3 and partes[0].lstrip("-").isdigit():
+            s = s.replace(",", "")
+        else:
+            s = s.replace(",", ".")
+    try:
+        val = float(s)
+        if not math.isfinite(val):
+            return 0.0
+        if max_abs is not None and abs(val) > max_abs:
+            return 0.0
+        return val
+    except Exception:
+        return 0.0
+
+
+def limpiar_costo_unit(v):
+    c = num_es(v, max_abs=MAX_COSTO_UNIT)
+    return round(c, 4) if c > 0 else 0.0
+
+
+def norm_est(v):
+    s = str(v or "").strip().upper()
+    if s in ["SOB", "SOBRANTE"]:
+        return "SOBRANTE"
+    if s in ["FAL", "FALTANTE"]:
+        return "FALTANTE"
+    if s in ["PENDIENTE_REVERSO", "PENDIENTE_APROBACION"]:
+        return "PENDIENTE_REVERSO"
+    if s in ["REVERSO_RECHAZADO", "RECHAZADO"]:
+        return "REVERSO_RECHAZADO"
+    if s in ["OK", "CUADRADO", "CUADRADO (OK)", "DE ACUERDO"]:
+        return "CUADRADO (OK)"
+    return s or "CUADRADO (OK)"
+
+
+def norm_estado_rev(v, q_val=0.0):
+    s = str(v or "").strip().upper()
+    if s in ["PENDIENTE_APROBACION", "PENDIENTE", "APROBADO", "RECHAZADO", "NO_APLICA"]:
+        return s
+    if float(q_val or 0.0) < 0:
+        return "PENDIENTE_APROBACION"
+    return "NO_APLICA"
+
+
+def es_computable_en_consolidado(reg):
+    q_v = num_es(reg.get("Q", 0), max_abs=1e12)
+    est_rev = norm_estado_rev(reg.get("Estado_Reverso", ""), q_v)
+    if q_v < 0 and est_rev != "APROBADO":
+        return False
+    return True
+
+
+def calcular_dif_estado_costo(q_acum, st_teo, q_actual, c_unit, est_rev="NO_APLICA"):
+    c_u = limpiar_costo_unit(c_unit)
+    est_r = norm_estado_rev(est_rev, q_actual)
+    if float(q_actual) < 0 and est_r == "PENDIENTE_APROBACION":
+        return 0.0, "PENDIENTE_REVERSO", 0.0, 0.0, c_u
+    if float(q_actual) < 0 and est_r == "RECHAZADO":
+        return 0.0, "REVERSO_RECHAZADO", 0.0, 0.0, c_u
+    dif_fisica = round(float(q_acum) - float(st_teo), 4)
+    if dif_fisica > 0:
+        estado = "SOBRANTE"
+        signo_costo = 1.0
+    elif dif_fisica < 0:
+        estado = "FALTANTE"
+        signo_costo = -1.0
+    else:
+        estado = "CUADRADO (OK)"
+        signo_costo = 0.0
+    costo_total = round(c_u * float(q_actual), 2)
+    costo_dif = round(c_u * abs(dif_fisica) * signo_costo, 2)
+    return dif_fisica, estado, costo_total, costo_dif, c_u
+
+
+def fmt_txt(v):
+    s = norm_mayus_limpio(v)
+    return f"'{s}" if s and not s.startswith("'") else s
+
+
+# ==============================================================================
+# LÓGICA DE CLASIFICACIÓN ABCXYZ (INVENTARIO + FACTURACIÓN) & LOTES DIARIOS
+# ==============================================================================
+def _extraer_metrica_facturacion(info_art, saldo_bod, c_unit):
+    for k, v in info_art.items():
+        ku = norm_mayus_limpio(k)
+        if any(t in ku for t in ["FACT", "VENTA", "VTA", "DEMANDA", "ROTACION", "ROTACIÓN", "INGRESO", "MONTO_VTA", "VALOR_VTA"]):
+            val = num_es(v, max_abs=1e13)
+            if val > 0:
+                return val
+    return round(max(float(saldo_bod or 0.0), 0.0) * max(float(c_unit or 0.0), 0.01), 4)
+
+
+def _extraer_variabilidad_xyz(info_art, saldo_bod, fact_val):
+    for k, v in info_art.items():
+        ku = norm_mayus_limpio(k)
+        if ku in ["XYZ", "CLASE_XYZ", "SEG_XYZ", "VARIABILIDAD", "CV", "COEF_VAR"]:
+            s_v = norm_mayus_limpio(v)
+            if s_v.startswith("X"):
+                return "X", 0.15
+            if s_v.startswith("Y"):
+                return "Y", 0.35
+            if s_v.startswith("Z"):
+                return "Z", 0.70
+            cv_num = num_es(v, max_abs=10.0)
+            if cv_num > 0:
+                if cv_num <= 0.25:
+                    return "X", cv_num
+                if cv_num <= 0.50:
+                    return "Y", cv_num
+                return "Z", cv_num
+    # Estimación determinística por SKU si no hay columna explícita de variabilidad
+    if fact_val > 0 and saldo_bod > 0:
+        ratio = min(1.0, (saldo_bod / max(fact_val, 1.0)) * 10.0)
+    else:
+        ratio = 0.5
+    if ratio <= 0.25:
+        return "X", round(ratio, 3)
+    if ratio <= 0.55:
+        return "Y", round(ratio, 3)
+    return "Z", round(ratio, 3)
+
+
+def _resolver_prov_sku(row_n, info):
+    for cand in ((row_n[12] if (row_n and len(row_n)>12) else ""), (row_n[5] if (row_n and len(row_n)>5) else ""), (row_n[6] if (row_n and len(row_n)>6) else ""), info.get("PROVEEDOR",""), info.get("PROVEE",""), info.get("PROV",""), info.get("FABRICANTE",""), info.get("MARCA","")):
+        v=norm_mayus_limpio(cand)
+        if v and v not in ("NONE","NAN","0","NULL"):
+            return v
+    return ""
+
+def _leer_per_abierto():
+    try:
+        pf=os.path.join(BASE_DIR,"periodo_estado.json")
+        if os.path.exists(pf):
+            return bool(json.load(open(pf,encoding="utf-8")).get("per_abierto",False))
+    except Exception:
+        pass
+    return False
+
+def _guardar_per_abierto(val):
+    try:
+        pf=os.path.join(BASE_DIR,"periodo_estado.json")
+        json.dump({"per_abierto":bool(val)},open(pf,"w",encoding="utf-8"))
+    except Exception:
+        pass
+
+def calcular_clasificacion_abcxyz(skus_lista, nac_rows, dict_maestro, bod, muestreo=True):
+    """Calcula clasificación ABCXYZ combinando valor de inventario/facturación y variabilidad."""
+    if not skus_lista:
+        return {}
+    bod_n = norm_bod(bod)
+    idx_b = resolver_col_bodega(nac_rows, bod_n)
+    nac_map = {}
+    if nac_rows and len(nac_rows) > 1:
+        for row in nac_rows[1:]:
+            if row and row[0]:
+                sv = norm_mayus_limpio(row[0])
+                if sv and sv not in nac_map:
+                    nac_map[sv] = row
+
+    items = []
+    for sv in skus_lista:
+        info = dict_maestro.get(sv, {})
+        row_n = nac_map.get(sv)
+        saldo_b = num_es(row_n[idx_b], max_abs=1e12) if (row_n and idx_b < len(row_n)) else 0.0
+        c_u = obtener_costo_nac_col_w(row_n) if row_n else limpiar_costo_unit(info.get("COSTO UNITARIO", 0))
+        if c_u <= 0:
+            c_u = next(
+                (limpiar_costo_unit(v) for k, v in info.items() if any(t in k.upper() for t in ["COSTO", "PRECIO", "VAL_UNIT"]) and limpiar_costo_unit(v) > 0),
+                0.0,
+            )
+        val_inv = max(saldo_b, 0.0) * max(c_u, 0.0)
+        val_fact = _extraer_metrica_facturacion(info, saldo_b, c_u)
+        score = (val_fact * 0.65) + (val_inv * 0.35)
+        xyz_let, cv_val = _extraer_variabilidad_xyz(info, saldo_b, val_fact)
+        prov_s = _resolver_prov_sku(row_n, info)
+        prov_s = _resolver_prov_sku(row_n, info)
+        items.append({
+            "sku": sv,
+            "score": score,
+            "val_fact": val_fact,
+            "val_inv": val_inv,
+            "saldo_bod": saldo_b,
+            "costo_u": c_u,
+            "xyz": xyz_let,
+            "cv": cv_val,
+        })
+
+    items.sort(key=lambda x: (-x["score"], x["sku"]))
+    total_score = sum(x["score"] for x in items)
+    acum = 0.0
+    resultado = {}
+    n_tot = max(len(items), 1)
+    for idx, it in enumerate(items):
+        if total_score > 0:
+            acum += it["score"]
+            pct_acum = (acum / total_score) * 100.0
+        else:
+            pct_acum = ((idx + 1) / n_tot) * 100.0
+
+        if pct_acum <= 80.0:
+            abc_let = "A"
+        elif pct_acum <= 95.0:
+            abc_let = "B"
+        else:
+            abc_let = "C"
+
+        seg = f"{abc_let}{it['xyz']}"
+        resultado[it["sku"]] = {
+            "ABC": abc_let,
+            "XYZ": it["xyz"],
+            "ABCXYZ": seg,
+            "Score": round(it["score"], 2),
+            "Facturacion_Ref": round(it["val_fact"], 2),
+            "Valor_Inv_Bod": round(it["val_inv"], 2),
+            "Saldo_Bod": it["saldo_bod"],
+            "Costo_Unit": it["costo_u"],
+            "CV": it["cv"],
+            "Proveedor": prov_s,
+            "PROVEEDOR": prov_s,
+            "Proveedor": prov_s,
+            "PROVEEDOR": prov_s,
+            "Pct_Acum": round(pct_acum, 1),
+        }
+    return resultado
+
+
+def construir_dataframe_abcxyz(skus_lista, desc_map, mapa_abcxyz, ya_aud):
+    filas = []
+    for i, sv in enumerate(skus_lista, start=1):
+        dt_s = mapa_abcxyz.get(sv, {})
+        filas.append({
+            "Orden": i,
+            "COD_SKU": sv,
+            "ABCXYZ": dt_s.get("ABCXYZ", "CZ"),
+            "ABC": dt_s.get("ABC", "C"),
+            "XYZ": dt_s.get("XYZ", "Z"),
+            "Estado_Conteo": "AUDITADO" if sv in ya_aud else "PENDIENTE",
+            "Saldo_Bod": dt_s.get("Saldo_Bod", 0.0),
+            "Costo_Unit": dt_s.get("Costo_Unit", 0.0),
+            "Facturacion_Ref": dt_s.get("Facturacion_Ref", 0.0),
+            "Valor_Inv_Bod": dt_s.get("Valor_Inv_Bod", 0.0),
+            "Proveedor": dt_s.get("Proveedor", dt_s.get("PROVEEDOR", "")),
+            "Score": dt_s.get("Score", 0.0),
+            "DESCRIPCIÓN": desc_map.get(sv, ""),
+        })
+    return pd.DataFrame(filas)
 
 
 # ==============================================================================
@@ -529,105 +807,6 @@ def enviar_logs_a_gs(logs_pendientes):
         except Exception:
             pass
     return enviados_ok, intentos
-
-
-def norm_est(v):
-    s = str(v or "").strip().upper()
-    if s in ["SOB", "SOBRANTE"]:
-        return "SOBRANTE"
-    if s in ["FAL", "FALTANTE"]:
-        return "FALTANTE"
-    if s in ["PENDIENTE_REVERSO", "PENDIENTE_APROBACION"]:
-        return "PENDIENTE_REVERSO"
-    if s in ["REVERSO_RECHAZADO", "RECHAZADO"]:
-        return "REVERSO_RECHAZADO"
-    if s in ["OK", "CUADRADO", "CUADRADO (OK)", "DE ACUERDO"]:
-        return "CUADRADO (OK)"
-    return s or "CUADRADO (OK)"
-
-
-def norm_estado_rev(v, q_val=0.0):
-    s = str(v or "").strip().upper()
-    if s in ["PENDIENTE_APROBACION", "PENDIENTE", "APROBADO", "RECHAZADO", "NO_APLICA"]:
-        return s
-    if float(q_val or 0.0) < 0:
-        return "PENDIENTE_APROBACION"
-    return "NO_APLICA"
-
-
-def es_computable_en_consolidado(reg):
-    q_v = num_es(reg.get("Q", 0), max_abs=1e12)
-    est_rev = norm_estado_rev(reg.get("Estado_Reverso", ""), q_v)
-    if q_v < 0 and est_rev != "APROBADO":
-        return False
-    return True
-
-
-def num_es(v, max_abs=None):
-    if v is None:
-        return 0.0
-    if isinstance(v, (int, float)):
-        val = float(v)
-        if not math.isfinite(val):
-            return 0.0
-        if max_abs is not None and abs(val) > max_abs:
-            return 0.0
-        return val
-    s = str(v).strip().replace("USD", "").replace("$", "").replace(" ", "")
-    if not s or s.startswith("#") or s.upper() in ["NAN", "NONE", "NULL", "ERROR", "ERR"]:
-        return 0.0
-    if "," in s and "." in s:
-        if s.rfind(",") > s.rfind("."):
-            s = s.replace(".", "").replace(",", ".")
-        else:
-            s = s.replace(",", "")
-    elif "," in s:
-        partes = s.split(",")
-        if len(partes) == 2 and len(partes[1]) == 3 and partes[0].lstrip("-").isdigit():
-            s = s.replace(",", "")
-        else:
-            s = s.replace(",", ".")
-    try:
-        val = float(s)
-        if not math.isfinite(val):
-            return 0.0
-        if max_abs is not None and abs(val) > max_abs:
-            return 0.0
-        return val
-    except Exception:
-        return 0.0
-
-
-def limpiar_costo_unit(v):
-    c = num_es(v, max_abs=MAX_COSTO_UNIT)
-    return round(c, 4) if c > 0 else 0.0
-
-
-def calcular_dif_estado_costo(q_acum, st_teo, q_actual, c_unit, est_rev="NO_APLICA"):
-    c_u = limpiar_costo_unit(c_unit)
-    est_r = norm_estado_rev(est_rev, q_actual)
-    if float(q_actual) < 0 and est_r == "PENDIENTE_APROBACION":
-        return 0.0, "PENDIENTE_REVERSO", 0.0, 0.0, c_u
-    if float(q_actual) < 0 and est_r == "RECHAZADO":
-        return 0.0, "REVERSO_RECHAZADO", 0.0, 0.0, c_u
-    dif_fisica = round(float(q_acum) - float(st_teo), 4)
-    if dif_fisica > 0:
-        estado = "SOBRANTE"
-        signo_costo = 1.0
-    elif dif_fisica < 0:
-        estado = "FALTANTE"
-        signo_costo = -1.0
-    else:
-        estado = "CUADRADO (OK)"
-        signo_costo = 0.0
-    costo_total = round(c_u * float(q_actual), 2)
-    costo_dif = round(c_u * abs(dif_fisica) * signo_costo, 2)
-    return dif_fisica, estado, costo_total, costo_dif, c_u
-
-
-def fmt_txt(v):
-    s = norm_mayus_limpio(v)
-    return f"'{s}" if s and not s.startswith("'") else s
 
 
 def cargar_json():
@@ -869,7 +1048,10 @@ def armar_payload_gs(reg, tx_id):
     est_v = norm_est(reg.get("ESTADO", ""))
     ct_v = num_es(reg.get("COSTO TOTAL", 0), max_abs=1e11)
     cd_v = num_es(reg.get("COSTO DIF", 0), max_abs=1e11)
+    abc_v = norm_mayus_limpio(reg.get("ABCXYZ", ""))
     mot_txt = str(reg.get("Motivo", "") or "").strip()
+    if abc_v:
+        mot_txt = f"[{abc_v}] {mot_txt}".strip()
     if q_v < 0 and er_v not in ["", "NO_APLICA"]:
         mot_txt = f"[{er_v}] {mot_txt}".strip()
     bod_n = norm_bod(reg.get("Bodega", ""))
@@ -987,6 +1169,7 @@ def prep_df(regs):
     df["Periodo"] = df["Periodo"].astype(str).str.strip()
     df["Correo_Usuario"] = df["Correo_Usuario"].astype(str).str.strip().str.lower()
     df["COD_SKU"] = df["COD_SKU"].apply(norm_mayus_limpio)
+    df["ABCXYZ"] = df["ABCXYZ"].apply(norm_mayus_limpio)
     df["PROVEEDOR"] = df["PROVEEDOR"].apply(norm_mayus_limpio)
     df["ESTADO"] = df["ESTADO"].apply(norm_est)
     for nc in ["Q", "QSA_Teorico", "DIFERENCIA"]:
@@ -1000,7 +1183,7 @@ def prep_df(regs):
 
 def consolidar_df_por_sku(df_in):
     cols_out = [
-        "Periodo", "Ciudad", "Bodega", "COD_SKU", "DESCRIPCIÓN", "PROVEEDOR",
+        "Periodo", "Ciudad", "Bodega", "COD_SKU", "ABCXYZ", "DESCRIPCIÓN", "PROVEEDOR",
         "Tx_Count", "Q_Neta", "QSA_Teorico", "Diferencia_Neta", "Estado_Neto",
         "Costo_Unitario", "Costo_Total_Neto", "Costo_Dif_Neto",
     ]
@@ -1023,6 +1206,7 @@ def consolidar_df_por_sku(df_in):
             "Ciudad": str(grp["Ciudad"].iloc[-1] or ""),
             "Bodega": bod_k,
             "COD_SKU": sku_k,
+            "ABCXYZ": norm_mayus_limpio(grp["ABCXYZ"].iloc[-1] or ""),
             "DESCRIPCIÓN": str(grp["DESCRIPCIÓN"].iloc[-1] or ""),
             "PROVEEDOR": norm_mayus_limpio(grp["PROVEEDOR"].iloc[-1] or ""),
             "Tx_Count": int(len(grp)),
@@ -1042,7 +1226,7 @@ def _formatear_celda_texto(val, col_name=""):
         cn = col_name.upper()
         if "UNITARIO" in cn:
             return fmt_moneda_ec(val, dec=4)
-        if "COSTO" in cn or "USD" in cn:
+        if "COSTO" in cn or "USD" in cn or "FACT" in cn or "VALOR_INV" in cn or "SCORE" in cn:
             return fmt_moneda_ec(val, dec=2)
         if "PCT" in cn:
             return f"{fmt_miles_comas(val, dec=1)}%"
@@ -1545,7 +1729,7 @@ def excel_bytes(df, nac_rows=None, muestreo=True):
         ws.append(list(r_vals))
         for c_idx, cname in enumerate(df.columns, start=1):
             c = ws.cell(row=ws.max_row, column=c_idx)
-            if cname in {"Bodega", "COD_SKU", "ALTERNO", "ID_Tx", "Ubicacion", "PROVEEDOR"}:
+            if cname in {"Bodega", "COD_SKU", "ALTERNO", "ID_Tx", "Ubicacion", "PROVEEDOR", "ABCXYZ"}:
                 c.number_format = "@"
                 if c.value is not None:
                     c.value = norm_mayus_limpio(c.value)
@@ -1727,6 +1911,7 @@ def limpiar_controles_bodega():
     st.session_state["cap_v"] = st.session_state.get("cap_v", 0) + 1
     st.session_state["sku_pend_scan"] = ""
     st.session_state["scan_confirmado_cant"] = False
+    st.session_state["lote_dia_idx"] = 1
     st.session_state.pop("flt_bod", None)
     st.session_state.pop("flt_ciu", None)
 
@@ -1749,14 +1934,24 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     f_fin = st.date_input("Hasta:", value=date.today(), key="f_fin_in")
     periodo_act = f"{f_ini.strftime('%Y-%m-%d')} al {f_fin.strftime('%Y-%m-%d')}"
 
+    st.markdown("---")
+    st.caption("Muestreo Diario ABCXYZ (Lotes)")
+    tam_lote = st.number_input("SKUs por lote diario:", min_value=10, max_value=1000, value=int(st.session_state.get("tamano_lote_dia", 100)), step=10, key="tam_lote_in")
+    st.session_state["tamano_lote_dia"] = int(tam_lote)
+    lote_idx = st.number_input("Lote diario #:", min_value=1, max_value=200, value=int(st.session_state.get("lote_dia_idx", 1)), step=1, key="lote_idx_in")
+    st.session_state["lote_dia_idx"] = int(lote_idx)
+
 st.sidebar.markdown("---")
 
 if "per_abierto" not in st.session_state:
-    st.session_state["per_abierto"] = False
+    st.session_state["per_abierto"] = _leer_per_abierto()
 
 if es_admin:
     with st.sidebar.expander("2. Periodo, PIN & Enlace Custodios", expanded=True):
-        st.session_state["per_abierto"] = st.toggle("Habilitar periodo de auditoría (Admin)", value=st.session_state["per_abierto"], key="per_abierto_tgl")
+        _novo_per = st.toggle("Habilitar periodo de auditoría (Admin)", value=st.session_state["per_abierto"], key="per_abierto_tgl")
+        if _novo_per != st.session_state["per_abierto"]:
+            st.session_state["per_abierto"] = _novo_per
+            _guardar_per_abierto(_novo_per)
 
         st.session_state["pin_reverso_act"] = normalizar_pin_4d(st.session_state.get("pin_reverso_act", "7031"))
         p_col1, p_col2 = st.columns([1.6, 1.4])
@@ -1874,16 +2069,18 @@ fecha_nac = fecha_arch(nac_path)
 fecha_pivot = fecha_arch(pivot_path)
 
 if es_admin:
-    with st.sidebar.expander("4. Sincronizar & Memoria", expanded=True):
+    with st.sidebar.expander("4. Sincronizar, CSV/Excel & Memoria", expanded=True):
         st.session_state["fuente_gs_url"] = st.text_input(
             "URL Catálogo / NAC (CSV/JSON):",
             value=st.session_state.get("fuente_gs_url", ""),
             placeholder="https://...",
             key="fuente_gs_url_in",
         ).strip()
+        up_nac = st.file_uploader("Cargar NAC / Facturación (CSV o XLSX):", type=["csv", "xlsx", "xlsm"], key="up_nac_csv_xlsx")
+        up_piv = st.file_uploader("Cargar Maestro / PIVOT (CSV o XLSX/XLSM):", type=["csv", "xlsx", "xlsm"], key="up_piv_csv_xlsx")
         st.caption(
-            f"Los teóricos se obtienen de **NAC.xlsx** (`{fecha_nac}`) y **PRODUCTO - PIVOT.xlsm** (`{fecha_pivot}`) "
-            "o desde la URL externa configurada; si faltan archivos en remoto, se usa el respaldo automático de Google Sheets y registros previos."
+            f"Fuentes locales: **NAC.xlsx** (`{fecha_nac}`) y **PRODUCTO - PIVOT.xlsm** (`{fecha_pivot}`) "
+            "o CSV/XLSX cargados / URL externa; con respaldo automático de Google Sheets e historial."
         )
         if st.button("Sincronizar datos fuente", use_container_width=True, key="btn_sync_fuentes"):
             leer_gs.clear()
@@ -1905,16 +2102,43 @@ if es_admin:
                 use_container_width=True,
                 key="btn_dl_side",
             )
+else:
+    up_nac = None
+    up_piv = None
+
+
+def _cargar_archivo_flexible(up_file, es_nac=False):
+    if up_file is None:
+        return {}, []
+    nombre = str(up_file.name or "").lower()
+    raw_bytes = up_file.getvalue()
+    if nombre.endswith(".csv"):
+        for enc in ["utf-8-sig", "utf-8", "latin-1"]:
+            try:
+                txt = raw_bytes.decode(enc)
+                filas_csv = [row for row in csv.reader(io.StringIO(txt)) if any(str(c or "").strip() for c in row)]
+                return _parsear_filas_a_maestro_y_nac(filas_csv)
+            except Exception:
+                continue
+        return {}, []
+    if es_nac:
+        return {}, cargar_nac("", bytes_subidos=raw_bytes)
+    return cargar_pivot("", bytes_subidos=raw_bytes), []
+
 
 dm_gs, nac_gs = cargar_fuente_gs_externa(st.session_state["fuente_gs_url"])
+_, nac_up = _cargar_archivo_flexible(up_nac, es_nac=True)
+dm_up, nac_up_alt = _cargar_archivo_flexible(up_piv, es_nac=False)
 dm_loc = cargar_pivot(pivot_path, None)
 nac_loc = cargar_nac(nac_path, None)
 
-dict_maestro = dict(dm_gs)
-for k_s, v_d in dm_loc.items():
+dict_maestro = dict(dm_loc)
+for k_s, v_d in dm_gs.items():
+    dict_maestro.setdefault(k_s, {}).update(v_d)
+for k_s, v_d in dm_up.items():
     dict_maestro.setdefault(k_s, {}).update(v_d)
 
-nac_rows = nac_gs if nac_gs else nac_loc
+nac_rows = nac_up if nac_up else (nac_up_alt if nac_up_alt else (nac_gs if nac_gs else nac_loc))
 regs_json = cargar_json()
 regs_respaldo_all = datos_combinados(incluir_gs=True)
 ficha_sku_hist, teo_bod_sku_hist = construir_respaldo_desde_historial(regs_respaldo_all)
@@ -1932,10 +2156,11 @@ cap_v = st.session_state["cap_v"]
 # ==============================================================================
 # CABECERA + PESTAÑAS SEGÚN ROL (ADMIN VS CUSTODIO)
 # ==============================================================================
-st.markdown('<div class="main-title notranslate" translate="no">Toma Física & Muestreo V7 gPro</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-title notranslate" translate="no">Toma Física & Muestreo ABCXYZ V7 gPro</div>', unsafe_allow_html=True)
 st.caption(
     f"Script: `{RUTA_SCRIPT}` | Modificado: `{f_script}` | NAC: `{fecha_nac}` | PIVOT: `{fecha_pivot}` | "
     f"Respaldo GS/Hist: `{len(regs_respaldo_all)}` tx (`{len(ficha_sku_hist)}` SKUs) | "
+    f"Lote Diario: `#{st.session_state['lote_dia_idx']}` (`{st.session_state['tamano_lote_dia']}` SKUs) | "
     f"Periodo: `{'HABILITADO' if st.session_state['per_abierto'] else 'INHABILITADO'}`"
 )
 
@@ -1979,7 +2204,7 @@ with tab_op:
         else:
             st.warning("Periodo INHABILITADO por administración: espera a que habiliten la toma física para registrar.")
     if not nac_rows and not dict_maestro:
-        st.info("Sin fuente `NAC` / `PIVOT` local ni historial previo para este SKU; se completará con los datos disponibles.")
+        st.info("Sin fuente `NAC` / `PIVOT` / CSV local ni historial previo para este SKU; se completará con los datos disponibles.")
 
     c1, c2, c3 = st.columns(3)
     ciudad = c1.selectbox("Ciudad:", ciudades, key="ciu_in")
@@ -1992,20 +2217,81 @@ with tab_op:
     ya_aud = {
         norm_mayus_limpio(r.get("COD_SKU", ""))
         for r in regs_respaldo_all
-        if str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and es_computable_en_consolidado(r)
+        if str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and es_computable_en_consolidado(r) and str(r.get("ESTADO", "")).strip().upper() == "CUADRADO (OK)"
     }
 
-    skus_unicos, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
+    skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
+    mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
+
+    # Ordenar SKUs por prioridad ABCXYZ y aplicar filtro de segmento + lote diario
+    skus_ordenados_abcxyz = sorted(
+        skus_base,
+        key=lambda s: (
+            mapa_abcxyz.get(s, {}).get("ABCXYZ", "CZ"),
+            float(mapa_abcxyz.get(s, {}).get("Score", 0.0)),
+            s,
+        ),
+        reverse=True,
+    )
+
+    f_abc_col, f_lote_col, f_btn_col = st.columns([1.6, 1.8, 1.4])
+    segs_disp = ["TODOS", "AX", "AY", "AZ", "BX", "BY", "BZ", "CX", "CY", "CZ", "SOLO_A", "SOLO_B", "SOLO_C", "SOLO_X", "SOLO_Y", "SOLO_Z"]
+    sel_seg_abc = f_abc_col.selectbox("Segmento ABCXYZ:", segs_disp, key=f"seg_abc_{bod_norm}_{cap_v}")
+
+    if sel_seg_abc == "TODOS":
+        skus_seg = skus_ordenados_abcxyz
+    elif sel_seg_abc.startswith("SOLO_"):
+        let_f = sel_seg_abc.replace("SOLO_", "")
+        skus_seg = [s for s in skus_ordenados_abcxyz if let_f in mapa_abcxyz.get(s, {}).get("ABCXYZ", "")]
+    else:
+        skus_seg = [s for s in skus_ordenados_abcxyz if mapa_abcxyz.get(s, {}).get("ABCXYZ", "") == sel_seg_abc]
+
+    skus_pend_seg = [x for x in skus_seg if x not in ya_aud]
+    skus_lote_pool = skus_pend_seg if muestreo else skus_seg
+    tam_lote_act = max(10, int(st.session_state.get("tamano_lote_dia", 100)))
+    total_lotes_seg = max(1, math.ceil(len(skus_lote_pool) / tam_lote_act)) if skus_lote_pool else 1
+    lote_act = max(1, min(int(st.session_state.get("lote_dia_idx", 1)), total_lotes_seg))
+
+    l_col_a, l_col_b = f_lote_col.columns([1, 1])
+    lote_sel = l_col_a.number_input("Lote #:", min_value=1, max_value=total_lotes_seg, value=lote_act, step=1, key=f"lote_op_{bod_norm}_{cap_v}")
+    st.session_state["lote_dia_idx"] = int(lote_sel)
+    ver_todo_lote = l_col_b.checkbox("Ver todos", value=not muestreo, key=f"ver_all_lote_{bod_norm}_{cap_v}")
+
+    if ver_todo_lote:
+        skus_unicos = skus_seg
+        rango_txt = f"Todos ({len(skus_seg)})"
+    else:
+        ini_idx = (int(lote_sel) - 1) * tam_lote_act
+        fin_idx = ini_idx + tam_lote_act
+        skus_unicos = skus_seg[ini_idx:fin_idx]
+        rango_txt = f"Lote #{int(lote_sel)}/{total_lotes_seg} ({min(ini_idx + 1, len(skus_seg)) if skus_seg else 0}–{min(fin_idx, len(skus_seg))} de {len(skus_seg)})"
+
+    if f_btn_col.button("Siguiente lote →", use_container_width=True, key=f"btn_sig_lote_{bod_norm}_{cap_v}"):
+        st.session_state["lote_dia_idx"] = (int(lote_sel) % total_lotes_seg) + 1
+        st.rerun()
+
     tot_teo_bod = len(skus_unicos)
     aud_bod_cnt = len([s for s in skus_unicos if s in ya_aud])
     pend_bod_cnt = max(tot_teo_bod - aud_bod_cnt, 0)
-    st.caption(f"Guía SKU Bodega `{bod_norm}` (SKUs con movimiento en periodo y saldo > 0) -> Teóricos: **{tot_teo_bod}** | Auditados: **{aud_bod_cnt}** | Pendientes: **{pend_bod_cnt}**")
+    st.caption(
+        f"Guía SKU Bodega `{bod_norm}` ({rango_txt}) -> SKUs Lote: **{tot_teo_bod}** | "
+        f"Auditados: **{aud_bod_cnt}** | Pendientes: **{pend_bod_cnt}** | Universo Bodega: **{len(skus_base)}**"
+    )
 
     opts = ["-- SELECCIONE O ESCANEE SKU --"] + [
-        f"{s} | {'[AUDITADO]' if s in ya_aud else '[PENDIENTE]'} {desc_map.get(s, '')}" for s in skus_unicos
+        f"{s} [{mapa_abcxyz.get(s, {}).get('ABCXYZ', 'CZ')}] | {'[AUDITADO]' if s in ya_aud else '[PENDIENTE]'} {desc_map.get(s, '')}"
+        for s in skus_unicos
     ]
-    sel_combo = st.selectbox("Catálogo Teórico:", opts, key=f"cb_{bod_norm}_{cap_v}")
-    pre_sku = norm_mayus_limpio(sel_combo.split(" | ")[0]) if sel_combo != "-- SELECCIONE O ESCANEE SKU --" else ""
+    sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
+    pre_sku = norm_mayus_limpio(sel_combo.split(" [")[0].split(" | ")[0]) if sel_combo != "-- SELECCIONE O ESCANEE SKU --" else ""
+
+    with st.expander("Tabla de Lote ABCXYZ (Inventario + Facturación)", expanded=False):
+        df_lote_tbl = construir_dataframe_abcxyz(skus_unicos, desc_map, mapa_abcxyz, ya_aud)
+        render_tabla_segura(
+            df_lote_tbl,
+            ["Orden", "COD_SKU", "ABCXYZ", "Estado_Conteo", "Saldo_Bod", "Proveedor", "DESCRIPCIÓN"],
+            max_filas=100,
+        )
 
     components.html(
         """
@@ -2174,6 +2460,8 @@ with tab_op:
                 0.0,
             )
 
+        dt_abc_sku = mapa_abcxyz.get(cod_sku, {})
+        seg_sku_lbl = dt_abc_sku.get("ABCXYZ") or ("AX" if c_unit_vista * st_teo > 500 else "CZ")
         prov_cod = norm_mayus_limpio(flex_exacto("PROVEEDOR", "COD_PROV", "PROV"))
         prev_comp = sum(
             num_es(r.get("Q", 0), max_abs=1e12)
@@ -2185,7 +2473,7 @@ with tab_op:
         )
         dif_actual_sin_q = round(float(prev_comp) - float(st_teo), 4)
         linea_1 = (
-            f"<b>COD_SKU:</b> {html.escape(cod_sku)} &nbsp;|&nbsp; "
+            f"<b>COD_SKU:</b> {html.escape(cod_sku)} &nbsp;<span class='abcxyz-badge'>{html.escape(seg_sku_lbl)}</span>&nbsp; "
             f"<b>Desc:</b> {html.escape(flex_exacto('DESCRIPCIÓN', 'DESCRIPCION', 'DESC'))} &nbsp;|&nbsp; "
             f"<b>Und:</b> {html.escape(flex_exacto('UNIDAD', 'UND'))} &nbsp;|&nbsp; "
             f"<b>Cód. Proveedor:</b> <code>{html.escape(prov_cod)}</code> &nbsp;|&nbsp; "
@@ -2301,6 +2589,7 @@ with tab_op:
             linea_r = norm_mayus_limpio(flex_r("LÍNEA DE INVENTARIO", "LINEA DE INVENTARIO", "LINEA", "INVENTARIO"))
             alt_r = norm_mayus_limpio(flex_r("ALTERNO", "ALT"))
             und_r = norm_mayus_limpio(flex_r("UNIDAD", "UND"))
+            abc_r = mapa_abcxyz.get(cod_sku, {}).get("ABCXYZ", "CZ")
             nuevo = {
                 "Periodo": periodo_act,
                 "ID_Tx": tx_id_nuevo,
@@ -2310,6 +2599,7 @@ with tab_op:
                 "Bodega": bod_norm,
                 "Ubicacion": ubic,
                 "COD_SKU": cod_sku,
+                "ABCXYZ": abc_r,
                 "Q": q_reg,
                 "BOD/SKU": f"{bod_norm}-{cod_sku}",
                 "Motivo": motivo_final,
@@ -2337,13 +2627,13 @@ with tab_op:
                 if est_rev_ini == "PENDIENTE_APROBACION":
                     st.session_state["ultimo_tx_resumen"] = (
                         f"<b>Último registro guardado:</b> <code>{html.escape(tx_id_nuevo)}</code> | "
-                        f"<b>SKU:</b> {html.escape(cod_sku)} | <b>Q:</b> {fmt_miles_comas(q_reg, 0)} | "
+                        f"<b>SKU:</b> {html.escape(cod_sku)} [{html.escape(abc_r)}] | <b>Q:</b> {fmt_miles_comas(q_reg, 0)} | "
                         f"<b>Estado:</b> PENDIENTE_REVERSO | <b>GS:</b> {html.escape(est_g)} ({html.escape(tx_g)})"
                     )
                 else:
                     st.session_state["ultimo_tx_resumen"] = (
                         f"<b>Último registro guardado:</b> <code>{html.escape(tx_id_nuevo)}</code> | "
-                        f"<b>SKU:</b> {html.escape(cod_sku)} | <b>Q:</b> {fmt_miles_comas(q_reg, 0)} | "
+                        f"<b>SKU:</b> {html.escape(cod_sku)} [{html.escape(abc_r)}] | <b>Q:</b> {fmt_miles_comas(q_reg, 0)} | "
                         f"<b>Acum:</b> {fmt_miles_comas(q_acum_final, 2)} | <b>Dif:</b> {fmt_miles_comas(dif_f, 2)} | "
                         f"<b>Estado:</b> {html.escape(est_f)} | <b>GS:</b> {html.escape(est_g)} ({html.escape(tx_g)})"
                     )
@@ -2357,7 +2647,7 @@ with tab_op:
         )
     st.markdown("### Últimos Registros")
     prev_df = prep_df(datos_combinados(incluir_gs=False))
-    render_tabla_segura(prev_df.iloc[::-1], ["Timestamp", "Bodega", "Ubicacion", "PROVEEDOR", "COD_SKU", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Estado_Reverso", "COSTO UNITARIO", "COSTO DIF"], max_filas=6)
+    render_tabla_segura(prev_df.iloc[::-1], ["Timestamp", "Bodega", "Ubicacion", "PROVEEDOR", "COD_SKU", "ABCXYZ", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Estado_Reverso", "COSTO UNITARIO", "COSTO DIF"], max_filas=6)
 
 if tab_dash is not None:
     with tab_dash:
@@ -2456,13 +2746,13 @@ if tab_dash is not None:
             if not df_sku_rep.empty:
                 render_tabla_segura(
                     df_sku_rep,
-                    ["Periodo", "Ciudad", "Bodega", "COD_SKU", "DESCRIPCIÓN", "PROVEEDOR", "Tx_Count", "Q_Neta", "QSA_Teorico", "Diferencia_Neta", "Estado_Neto", "Costo_Unitario", "Costo_Total_Neto", "Costo_Dif_Neto"],
+                    ["Periodo", "Ciudad", "Bodega", "COD_SKU", "ABCXYZ", "DESCRIPCIÓN", "PROVEEDOR", "Tx_Count", "Q_Neta", "QSA_Teorico", "Diferencia_Neta", "Estado_Neto", "Costo_Unitario", "Costo_Total_Neto", "Costo_Dif_Neto"],
                     max_filas=40,
                 )
             st.markdown("#### Bitácora de Transacciones Filtradas")
             render_tabla_segura(
                 df_rep.iloc[::-1],
-                ["ID_Tx", "Timestamp", "Correo_Usuario", "Ciudad", "Bodega", "PROVEEDOR", "COD_SKU", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Estado_Reverso", "COSTO UNITARIO", "COSTO TOTAL", "COSTO DIF"],
+                ["ID_Tx", "Timestamp", "Correo_Usuario", "Ciudad", "Bodega", "PROVEEDOR", "COD_SKU", "ABCXYZ", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Estado_Reverso", "COSTO UNITARIO", "COSTO TOTAL", "COSTO DIF"],
                 max_filas=30,
             )
 
