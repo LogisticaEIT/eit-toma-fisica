@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+*.bak.py
+*_respaldo.py
+Toma_Fisica.xlsx
