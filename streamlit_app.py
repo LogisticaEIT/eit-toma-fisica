@@ -1,10 +1,7 @@
 # ==============================================================================
 # MÓDULO DE CUSTODIOS & TOMA FÍSICA: TomaFisicaApp.py (V9 gPro - ABCXYZ Producción)
 # ==============================================================================
-# COMANDO DE EJECUCIÓN EN CMD (WINDOWS 7 / PYTHON 3.8):
-# cd /d "D:\Bases\ADM LOG"
-# python -m streamlit run TomaFisicaApp.py --server.address 192.168.100.47 --server.port 8501 --server.fileWatcherType none --server.enableCORS false --server.enableXsrfProtection false
-# ==============================================================================
+cd /d "C:\Users\hp\TomaFisica_Oficial_GitHub" && python -m streamlit run streamlit_app.py# ==============================================================================
 # -*- coding: utf-8 -*-
 
 
@@ -36,6 +33,7 @@ import pandas as pd
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
+st.markdown('<style>label, .stMarkdown p, .stSelectbox label, .stTextInput label, .stNumberInput label, .stDateInput label { color: #111827 !important; font-weight: 600 !important; } input, textarea, [data-baseweb="select"] > div { background-color: #ffffff !important; color: #111827 !important; border-color: #6b7280 !important; } ::placeholder { color: #4b5563 !important; opacity: 1 !important; }</style>', unsafe_allow_html=True)
 st.set_page_config(
     page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
     layout="wide",
