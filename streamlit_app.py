@@ -161,7 +161,7 @@ st.session_state.setdefault("mem_regs", [])
 st.session_state.setdefault("pin_reverso_act", "7031")
 st.session_state.setdefault("cola_etiquetas", [])
 st.session_state.setdefault("cod_label_act", "LBL-EIT-A4")
-st.session_state.setdefault("fuente_gs_url", "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/export?format=csv")
+st.session_state.setdefault("fuente_gs_url", "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/gviz/tq?tqx=out:csv&sheet=NAC_Maestro")
 st.session_state.setdefault("sku_pend_scan", "")
 st.session_state.setdefault("scan_confirmado_cant", False)
 st.session_state.setdefault("ultimo_disparo_ts", 0.0)
@@ -999,6 +999,31 @@ def leer_gs():
                             out.append(d)
     except Exception as e:
         log_err(f"GS leer: {e}", origen="GS_GET")
+    if not out:
+        try:
+            _u_gs = str(st.session_state.get("fuente_gs_url", "") or "")
+            _sid = _u_gs.split("/d/", 1)[1].split("/", 1)[0] if "/d/" in _u_gs else "18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M"
+            for _sh in ["Registros", "TomaFisica", "Toma_Fisica", "Reporte", "Datos", "Consolidado"]:
+                _rg = requests.get(f"https://docs.google.com/spreadsheets/d/{_sid}/gviz/tq?tqx=out:csv&sheet={_sh}", headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=10, allow_redirects=True)
+                _tg = (_rg.text or "").strip()
+                if _rg.status_code == 200 and _tg and not _tg.startswith("<"):
+                    _rows_g = [rw for rw in csv.reader(io.StringIO(_tg)) if any(str(c or "").strip() for c in rw)]
+                    if len(_rows_g) >= 2:
+                        _hdr = [norm_mayus_limpio(c) for c in _rows_g[0]]
+                        for _rw in _rows_g[1:]:
+                            _d = {c: "" for c in COLS_REP}
+                            for _ci, _c in enumerate(COLS_REP):
+                                if _c.upper() in _hdr:
+                                    _idx_h = _hdr.index(_c.upper())
+                                    _d[_c] = _rw[_idx_h] if _idx_h < len(_rw) else ""
+                                elif _ci < len(_rw):
+                                    _d[_c] = _rw[_ci]
+                            if norm_mayus_limpio(_d.get("ID_Tx", "")) or norm_mayus_limpio(_d.get("COD_SKU", "")):
+                                out.append(_d)
+                    if out:
+                        break
+        except Exception as _eg:
+            log_err(f"GS sheet leer: {_eg}", origen="GS_SHEET")
     if True:
         try:
             import re, zipfile, xml.etree.ElementTree as ET
@@ -1919,8 +1944,9 @@ def resolver_linea_inventario(val_actual, cod_sku, mapa_lineas=None):
 
 def cargar_fuente_gs_externa(url_gs):
     u = str(url_gs or "").strip()
-    if not u:
-        u = "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/gviz/tq?tqx=out:csv&sheet=NAC_Maestro"
+    if not u or "/export?format=csv" in u:
+        _bid = u.split("/d/", 1)[1].split("/", 1)[0] if "/d/" in u else "18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M"
+        u = f"https://docs.google.com/spreadsheets/d/{_bid}/gviz/tq?tqx=out:csv&sheet=NAC_Maestro"
     elif "docs.google.com/spreadsheets/d/" in u and "sheet=" not in u and "gid=" not in u:
         base_id = u.split("/d/", 1)[1].split("/", 1)[0]
         u = f"https://docs.google.com/spreadsheets/d/{base_id}/gviz/tq?tqx=out:csv&sheet=NAC_Maestro"
