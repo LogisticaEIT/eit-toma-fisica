@@ -21,8 +21,14 @@ import random
 import urllib.parse
 import urllib3
 from datetime import date, datetime
-import openpyxl
-from openpyxl.styles import Font, PatternFill, Alignment
+try:
+    import openpyxl
+except ImportError:
+    openpyxl = None
+try:
+    from openpyxl.styles import Font, PatternFill, Alignment
+except ImportError:
+    Font = PatternFill = Alignment = None
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
@@ -1040,6 +1046,58 @@ def leer_gs():
                             out.append(d)
     except Exception as e:
         log_err(f"GS leer: {e}", origen="GS_GET")
+    if True:
+        try:
+            import re, zipfile, xml.etree.ElementTree as ET
+            xlsx_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Toma_Fisica.xlsx")
+            if not os.path.exists(xlsx_p) and os.path.exists("Toma_Fisica.xlsx"):
+                xlsx_p = os.path.abspath("Toma_Fisica.xlsx")
+            if os.path.exists(xlsx_p):
+                with zipfile.ZipFile(xlsx_p) as z:
+                    ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main", "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
+                    wb = ET.fromstring(z.read("xl/workbook.xml"))
+                    rels = {r.attrib["Id"]: r.attrib["Target"].lstrip("/") for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))}
+                    ss = [t.text or "" for t in ET.fromstring(z.read("xl/sharedStrings.xml")).findall(".//m:t", ns)] if "xl/sharedStrings.xml" in z.namelist() else []
+                    def _ci(ref):
+                        m = re.match(r"([A-Z]+)", ref or "")
+                        idx = 0
+                        for ch in (m.group(1) if m else ""):
+                            idx = idx * 26 + (ord(ch) - 64)
+                        return idx - 1
+                    def _cv(c):
+                        v = c.findtext("m:v", namespaces=ns)
+                        if c.attrib.get("t") == "s" and v is not None and v.isdigit():
+                            i = int(v)
+                            return ss[i] if i < len(ss) else ""
+                        return v or "".join(c.itertext()) or ""
+                    def _sheet(sname):
+                        se = next((x for x in wb.findall(".//m:sheet", ns) if x.attrib.get("name") == sname), None)
+                        if se is None: return []
+                        rid = se.attrib["{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"]
+                        root = ET.fromstring(z.read("xl/" + rels[rid].replace("xl/", "")))
+                        rows = []
+                        for r in root.findall(".//m:sheetData/m:row", ns):
+                            rm = {_ci(c.attrib.get("r", "")): _cv(c) for c in r.findall("m:c", ns)}
+                            if rm:
+                                rows.append([rm.get(i, "") for i in range(max(rm.keys()) + 1)])
+                        return rows
+                    rn = _sheet("NAC_Maestro")
+                    if rn and len(rn) > 1:
+                        h = [str(x).strip().upper() for x in rn[0]]
+                        ic = h.index("CODIGO") if "CODIGO" in h else -1
+                        inom = next((h.index(k) for k in ["NOMBRE", "DESCRIPCION", "DESCRIPCIÓN"] if k in h), -1)
+                        bogs = [(b, h.index(b)) for b in ["01", "02", "03", "04", "05", "3V", "5V"] if b in h]
+                        for row in rn[1:]:
+                            cod = norm_mayus_limpio(row[ic] if 0 <= ic < len(row) else "")
+                            if not cod: continue
+                            nom = str(row[inom] if 0 <= inom < len(row) else "").strip()
+                            for b, bi in bogs:
+                                stk = num_es(row[bi] if bi < len(row) else 0, max_abs=1e12)
+                                d = {c: "" for c in COLS_REP}
+                                d.update({"COD_SKU": cod, "Bodega": norm_bod(b), "Q(SA) TEÓRICO": stk, "QSA_Teorico": stk, "DESCRIPCIÓN": nom, "Estado_Reverso": "ACTIVO"})
+                                out.append(d)
+        except Exception as e2:
+            log_err(f"XLSX fallback: {e2}", origen="XLSX_FALLBACK"); print("ERR_XLSX:", repr(e2))
     return out
 
 
@@ -1291,14 +1349,15 @@ def obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod, muestreo=True, reg
     skus_set, desc_map = _escanear_nac_bod(nac_rows, dict_maestro, idx_b, muestreo)
     if not skus_set and muestreo:
         skus_set, desc_map = _escanear_nac_bod(nac_rows, dict_maestro, idx_b, False)
-    if not skus_set and regs_respaldo:
+    if regs_respaldo:
         for r in regs_respaldo:
-            if norm_bod(r.get("Bodega", "")) == bod_n:
+            if isinstance(r, dict) and norm_bod(r.get("Bodega", "")) == bod_n:
                 sv = norm_mayus_limpio(r.get("COD_SKU", ""))
-                if sv:
+                teo_v = num_es(r.get("QSA_Teorico", r.get("Q(SA) TEÓRICO", r.get("Q(SA) TEORICO", 0))), max_abs=1e12)
+                if sv and (teo_v > 0 or not skus_set):
                     skus_set.add(sv)
                     if sv not in desc_map:
-                        desc_map[sv] = str(r.get("DESCRIPCIÓN", "") or "").strip()
+                        desc_map[sv] = str(r.get("DESCRIPCIÓN", "") or dict_maestro.get(sv, {}).get("DESCRIPCIÓN", "") or "").strip()
     return sorted(skus_set), desc_map
 
 
