@@ -18,7 +18,9 @@ import html
 import random
 import urllib.parse
 import urllib3
-from datetime import date, datetime
+from datetime import date, datetime, timezone, timedelta
+TZ_EC = timezone(timedelta(hours=-5))
+def ahora_ec(): return datetime.now(TZ_EC).replace(tzinfo=None)
 try:
     import openpyxl
 except ImportError:
@@ -2364,10 +2366,23 @@ with tab_op:
 
     idx_b = resolver_col_bodega(nac_rows, bod_norm)
     muestreo = "Muestreo" in tipo_proc
+    _ym = periodo_act[:7] if len(periodo_act) >= 7 else periodo_act
+    _b_cmp = bod_norm.lstrip("0")
     ya_aud = {
         norm_mayus_limpio(r.get("COD_SKU", ""))
         for r in regs_respaldo_all
-        if (str(r.get("Periodo", "")).strip() == periodo_act or (periodo_act[:7] and periodo_act[:7] in str(r.get("Periodo", "")).strip())) and norm_bod(r.get("Bodega", "")) == bod_norm and es_computable_en_consolidado(r)
+        if (
+            not str(r.get("Periodo", "")).strip()
+            or str(r.get("Periodo", "")).strip() == periodo_act
+            or (_ym and _ym in str(r.get("Periodo", "")).strip())
+            or ("2026" in str(r.get("Periodo", "")).upper() and ("12" in str(r.get("Periodo", "")) or "DIC" in str(r.get("Periodo", "")).upper()))
+        )
+        and (
+            norm_bod(r.get("Bodega", "")) == bod_norm
+            or (_b_cmp and _b_cmp in str(r.get("Bodega", "")).upper())
+        )
+        and norm_mayus_limpio(r.get("COD_SKU", ""))
+        and es_computable_en_consolidado(r)
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
@@ -2789,7 +2804,7 @@ with tab_op:
                 and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku
                 and es_computable_en_consolidado(r)
             )
-            now = datetime.now()
+            now = ahora_ec()
             _seq_tx = int(st.session_state.get("_seq_tx_cnt", 0)) + 1
             st.session_state["_seq_tx_cnt"] = _seq_tx
             tx_id_nuevo = f"TX-{now.strftime('%Y%m%d%H%M%S')}-{now.microsecond // 1000:03d}-{_seq_tx % 100:02d}"
