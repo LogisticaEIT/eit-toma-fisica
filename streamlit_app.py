@@ -1003,7 +1003,7 @@ def leer_gs():
         try:
             _u_gs = str(st.session_state.get("fuente_gs_url", "") or "")
             _sid = _u_gs.split("/d/", 1)[1].split("/", 1)[0] if "/d/" in _u_gs else "18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M"
-            for _sh in ["Registros", "TomaFisica", "Toma_Fisica", "Reporte", "Datos", "Consolidado"]:
+            for _sh in ["Data Fons Consolidado - Toma Fisica", "Registros", "TomaFisica", "Toma_Fisica", "Reporte", "Datos", "Consolidado"]:
                 _rg = requests.get(f"https://docs.google.com/spreadsheets/d/{_sid}/gviz/tq?tqx=out:csv&sheet={_sh}", headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=10, allow_redirects=True)
                 _tg = (_rg.text or "").strip()
                 if _rg.status_code == 200 and _tg and not _tg.startswith("<"):
@@ -1018,6 +1018,10 @@ def leer_gs():
                                     _d[_c] = _rw[_idx_h] if _idx_h < len(_rw) else ""
                                 elif _ci < len(_rw):
                                     _d[_c] = _rw[_ci]
+                            if not norm_mayus_limpio(_d.get("Diferencia", "")) and "DIFERENCIA" in _hdr:
+                                _d["Diferencia"] = _rw[_hdr.index("DIFERENCIA")] if _hdr.index("DIFERENCIA") < len(_rw) else ""
+                            if not norm_mayus_limpio(_d.get("ID_Tx", "")):
+                                _d["ID_Tx"] = _rw[_hdr.index("ID_TXATI")] if "ID_TXATI" in _hdr and _hdr.index("ID_TXATI") < len(_rw) else ""
                             if norm_mayus_limpio(_d.get("ID_Tx", "")) or norm_mayus_limpio(_d.get("COD_SKU", "")):
                                 out.append(_d)
                     if out:
@@ -2103,9 +2107,9 @@ if es_admin:
             )
     st.sidebar.markdown("---")
 
-incluir_gs_rep = False
-origen_label = "Local"
-df_base_rep = prep_df(datos_combinados(incluir_gs=False))
+incluir_gs_rep = True
+origen_label = "Local + GS"
+df_base_rep = prep_df(datos_combinados(incluir_gs=True))
 muestreo_rep = "Muestreo" in tipo_proc
 f_per = periodo_act
 f_bod = bod_norm
@@ -2322,12 +2326,25 @@ if es_admin:
 else:
     titulos_tabs = [
         "Operación y Captura de Campo",
+        "Revisión de Ingresos y Cuadre",
         f"Etiquetas A4 (~5,8×2,5 cm) [{len(st.session_state['cola_etiquetas'])}]",
     ]
     tabs_obj = st.tabs(titulos_tabs)
-    tab_op, tab_etq = tabs_obj[0], tabs_obj[1]
+    tab_op, tab_rev_cus, tab_etq = tabs_obj[0], tabs_obj[1], tabs_obj[2]
     tab_dash = None
     tab_exp = None
+
+if not es_admin and tab_rev_cus is not None:
+    with tab_rev_cus:
+        st.subheader("Revisión de Conteos Ingresados y Cuadre con Saldo Teórico")
+        _df_c = df_base_rep.copy() if not df_base_rep.empty else pd.DataFrame()
+        if not _df_c.empty:
+            if "Bodega" in _df_c.columns:
+                _df_c = _df_c[_df_c["Bodega"].apply(norm_bod) == bod_norm]
+            _cols_show = [c for c in ["Periodo", "ID_Tx", "ID_TxATI", "Bodega", "Ubicacion", "COD_SKU", "DESCRIPCIÓN", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Correo_Usuario"] if c in _df_c.columns]
+            st.dataframe(_df_c[_cols_show] if _cols_show else _df_c, use_container_width=True, hide_index=True)
+        else:
+            st.info("No hay registros cargados para revisar en esta bodega.")
 
 with tab_op:
     st.markdown('<div class="card-box notranslate" translate="no">', unsafe_allow_html=True)
@@ -2350,7 +2367,7 @@ with tab_op:
     ya_aud = {
         norm_mayus_limpio(r.get("COD_SKU", ""))
         for r in regs_respaldo_all
-        if str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and es_computable_en_consolidado(r)
+        if (str(r.get("Periodo", "")).strip() == periodo_act or (periodo_act[:7] and periodo_act[:7] in str(r.get("Periodo", "")).strip())) and norm_bod(r.get("Bodega", "")) == bod_norm and es_computable_en_consolidado(r)
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
