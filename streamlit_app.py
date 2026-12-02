@@ -1708,9 +1708,8 @@ def excel_bytes(df, nac_rows=None, muestreo=True):
 
 
 def _parsear_filas_a_maestro_y_nac(filas):
-    dm = {}
-    nac = []
-    if not filas:
+    dm, nac = {}, []
+    if not filas or len(filas) < 2:
         return dm, nac
     cab = [norm_mayus_limpio(c) if c is not None else "" for c in filas[0]]
     ck = next((i for i, h in enumerate(cab) if any(k in h for k in ["COD_SKU", "CODSKU", "SKU", "CODIGO", "CÓDIGO", "ART"])), 0)
@@ -1718,36 +1717,53 @@ def _parsear_filas_a_maestro_y_nac(filas):
         if not row or len(row) <= ck:
             continue
         sv = norm_mayus_limpio(row[ck])
-        if not sv or sv in ["NONE", "NAN"]:
+        if not sv or sv in ["NONE", "NAN", "CODIGO", "COD_SKU"]:
             continue
         dm.setdefault(sv, {})
+        bods_vistas = set()
         for i, val in enumerate(row):
             if i < len(cab) and cab[i] and val is not None:
                 vs = str(val).strip()
                 if vs and not vs.startswith("#") and vs.upper() not in ["NONE", "NAN"]:
-                    dm[sv][cab[i]] = vs
-        fila_nac = [""] * max(len(row), 23)
+                    if cab[i] not in dm[sv] or not dm[sv][cab[i]]:
+                        dm[sv][cab[i]] = vs
+        if "NOMBRE" in dm[sv] and not dm[sv].get("DESCRIPCIÓN"):
+            dm[sv]["DESCRIPCIÓN"] = dm[sv]["NOMBRE"]
+        if "UND" in dm[sv] and not dm[sv].get("UNIDAD"):
+            dm[sv]["UNIDAD"] = dm[sv]["UND"]
+        if "ARCHIVO RENFACT INVENTARIO" in dm[sv] and not dm[sv].get("LÍNEA DE INVENTARIO"):
+            dm[sv]["LÍNEA DE INVENTARIO"] = dm[sv]["ARCHIVO RENFACT INVENTARIO"]
+        fila_nac = [""] * max(len(row), 25)
         fila_nac[0] = sv
         for i, val in enumerate(row):
             if i < len(fila_nac) and val is not None:
                 fila_nac[i] = val
         for i, h in enumerate(cab):
             if i < len(row) and row[i] is not None:
+                vs_cell = str(row[i]).strip()
                 nb = norm_bod(h)
-                if nb in MAPEO_BOD_COL:
+                if nb in MAPEO_BOD_COL and nb not in bods_vistas and vs_cell != "":
                     fila_nac[MAPEO_BOD_COL[nb]] = row[i]
-                if "COSTO" in h and ("UNIT" in h or h == "COSTO" or "W" == h):
+                    bods_vistas.add(nb)
+                if "TOTAL" in h and "DISPONIBLE" in h and IDX_TOTAL_NAC < len(fila_nac) and vs_cell != "":
+                    fila_nac[IDX_TOTAL_NAC] = row[i]
+                if "COSTO" in h and ("UNIT" in h or h == "COSTO" or "W" == h) and vs_cell != "":
                     fila_nac[IDX_COL_W] = row[i]
-                if h in ["V", "MOV", "HAB", "MUESTREO"]:
+                if (h in ["V", "MOV", "HAB", "MUESTREO"] or "RENFACT" in h) and vs_cell != "":
                     fila_nac[IDX_COL_V] = row[i]
         nac.append(fila_nac)
     if nac:
-        enc_nac = [""] * 23
+        enc_nac = [""] * 25
         enc_nac[0] = "COD_SKU"
         for b_k, col_i in MAPEO_BOD_COL.items():
-            enc_nac[col_i] = b_k
-        enc_nac[IDX_COL_V] = "V"
-        enc_nac[IDX_COL_W] = "COSTO"
+            if col_i < len(enc_nac):
+                enc_nac[col_i] = b_k
+        if IDX_TOTAL_NAC < len(enc_nac):
+            enc_nac[IDX_TOTAL_NAC] = "TOTAL_NAC"
+        if IDX_COL_V < len(enc_nac):
+            enc_nac[IDX_COL_V] = "V"
+        if IDX_COL_W < len(enc_nac):
+            enc_nac[IDX_COL_W] = "COSTO"
         nac = [enc_nac] + nac
     return dm, nac
 
@@ -1756,8 +1772,11 @@ def _parsear_filas_a_maestro_y_nac(filas):
 def cargar_fuente_gs_externa(url_gs):
     u = str(url_gs or "").strip()
     if not u:
-        u = "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/export?format=csv"
-    if "/edit" in u and "/export" not in u:
+        u = "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/gviz/tq?tqx=out:csv&sheet=NAC_Maestro"
+    elif "docs.google.com/spreadsheets/d/" in u and "sheet=" not in u and "gid=" not in u:
+        base_id = u.split("/d/", 1)[1].split("/", 1)[0]
+        u = f"https://docs.google.com/spreadsheets/d/{base_id}/gviz/tq?tqx=out:csv&sheet=NAC_Maestro"
+    elif "/edit" in u and "/export" not in u and "/gviz" not in u:
         u = u.split("/edit", 1)[0] + "/export?format=csv"
     if not u:
         return {}, []
@@ -2222,6 +2241,12 @@ with tab_op:
     ]
     sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
     pre_sku = norm_mayus_limpio(sel_combo.split(" [")[0].split(" | ")[0]) if sel_combo != "-- SELECCIONE O ESCANEE SKU --" else ""
+    _cb_prev_k = f"_last_cb_{bod_norm}_{cap_v}"
+    _sku_inp_k = f"sku_{bod_norm}_{cap_v}"
+    if st.session_state.get(_cb_prev_k) != sel_combo:
+        st.session_state[_cb_prev_k] = sel_combo
+        if pre_sku:
+            st.session_state[_sku_inp_k] = pre_sku
 
     with st.expander("Tabla de Lote ABCXYZ (Inventario + Facturación)", expanded=False):
         df_lote_tbl = construir_dataframe_abcxyz(skus_unicos, desc_map, mapa_abcxyz, ya_aud)
