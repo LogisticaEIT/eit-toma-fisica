@@ -2449,7 +2449,8 @@ with tab_op:
         st.rerun()
 
     tot_teo_bod = len(skus_unicos)
-    aud_bod_cnt = len([s for s in skus_unicos if s in ya_aud])
+    ya_aud_n = {norm_mayus_limpio(x) for x in ya_aud if norm_mayus_limpio(x)}
+    aud_bod_cnt = len([s for s in skus_unicos if norm_mayus_limpio(s) in ya_aud_n])
     pend_bod_cnt = max(tot_teo_bod - aud_bod_cnt, 0)
     st.caption(
         f"Guía SKU Bodega `{bod_norm}` ({rango_txt}) -> SKUs Lote: **{tot_teo_bod}** | "
@@ -2457,7 +2458,7 @@ with tab_op:
     )
 
     opts = ["-- SELECCIONE O ESCANEE SKU --"] + [
-        f"{s} [{mapa_abcxyz.get(s, {}).get('ABCXYZ', 'CZ')}] | {'[AUDITADO]' if s in ya_aud else '[PENDIENTE]'} {desc_map.get(s, '')}"
+        f"{s} [{mapa_abcxyz.get(s, {}).get('ABCXYZ', 'CZ')}] | {'[AUDITADO]' if norm_mayus_limpio(s) in ya_aud_n else '[PENDIENTE]'} {desc_map.get(s, '')}"
         for s in skus_unicos
     ]
     sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
