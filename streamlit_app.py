@@ -2371,18 +2371,7 @@ with tab_op:
     ya_aud = {
         norm_mayus_limpio(r.get("COD_SKU", ""))
         for r in regs_respaldo_all
-        if (
-            not str(r.get("Periodo", "")).strip()
-            or str(r.get("Periodo", "")).strip() == periodo_act
-            or (_ym and _ym in str(r.get("Periodo", "")).strip())
-            or ("2026" in str(r.get("Periodo", "")).upper() and ("12" in str(r.get("Periodo", "")) or "DIC" in str(r.get("Periodo", "")).upper()))
-        )
-        and (
-            norm_bod(r.get("Bodega", "")) == bod_norm
-            or (_b_cmp and _b_cmp in str(r.get("Bodega", "")).upper())
-        )
-        and norm_mayus_limpio(r.get("COD_SKU", ""))
-        and es_computable_en_consolidado(r)
+        if str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and es_computable_en_consolidado(r) and str(r.get("ESTADO", "")).strip().upper() == "CUADRADO (OK)"
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
