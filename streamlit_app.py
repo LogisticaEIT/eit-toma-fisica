@@ -33,7 +33,7 @@ import pandas as pd
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-st.markdown('<style>label, .stMarkdown p, .stSelectbox label, .stTextInput label, .stNumberInput label, .stDateInput label { color: #111827 !important; font-weight: 600 !important; } input, textarea, [data-baseweb="select"] > div { background-color: #ffffff !important; color: #111827 !important; border-color: #6b7280 !important; } ::placeholder { color: #4b5563 !important; opacity: 1 !important; }</style>', unsafe_allow_html=True)
+st.markdown('<style>[data-testid="stDateInput"] input, [data-testid="stDateInput"] div, [data-testid="stDateInput"] span { color: #111827 !important; background-color: #ffffff !important; opacity: 1 !important; font-weight: 600 !important; } [data-testid="stSidebar"] [data-testid="stDateInput"] input, [data-testid="stSidebar"] [data-testid="stDateInput"] span { color: #f9fafb !important; background-color: #1f2937 !important; opacity: 1 !important; } [data-testid="stRadio"] label, [data-testid="stRadio"] span, [data-testid="stCheckbox"] label, [data-testid="stCheckbox"] span { opacity: 1 !important; font-weight: 600 !important; } .stCaption, small, [data-testid="stCaptionContainer"] * { opacity: 1 !important; font-weight: 500 !important; }</style>', unsafe_allow_html=True)
 st.set_page_config(
     page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
     layout="wide",
