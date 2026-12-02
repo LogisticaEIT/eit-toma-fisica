@@ -246,7 +246,7 @@ IDX_COL_W = 22
 MAX_COSTO_UNIT = 1000000.0
 
 CUSTODIO_BOD = {
-    "alexpajaritoruiz@icloud.com": BODEGAS_OFICIALES,
+    
     "jlogistica.eit@gmail.com": BODEGAS_OFICIALES,
     "san14mej@gmail.com": ["01"],
     "bodegagye2026@gmail.com": ["03", "3V"],
@@ -529,7 +529,7 @@ def construir_dataframe_abcxyz(skus_lista, desc_map, mapa_abcxyz, ya_aud):
             "ABCXYZ": dt_s.get("ABCXYZ", "CZ"),
             "ABC": dt_s.get("ABC", "C"),
             "XYZ": dt_s.get("XYZ", "Z"),
-            "Estado_Conteo": "AUDITADO" if sv in ya_aud else "PENDIENTE",
+            "Estado_Conteo": "AUDITADO" if (sv in ya_aud or norm_mayus_limpio(sv) in {norm_mayus_limpio(x) for x in ya_aud}) else "PENDIENTE",
             "Saldo_Bod": dt_s.get("Saldo_Bod", 0.0),
             "Costo_Unit": dt_s.get("Costo_Unit", 0.0),
             "Facturacion_Ref": dt_s.get("Facturacion_Ref", 0.0),
@@ -1864,6 +1864,59 @@ def _parsear_filas_a_maestro_y_nac(filas):
 
 
 @st.cache_data(ttl=120, show_spinner=False)
+def _normalizar_sku_clave(v):
+    txt = str(v or "").strip().upper()
+    if txt.endswith(".0"):
+        txt = txt[:-2]
+    return txt.lstrip("0") or txt
+
+
+def cargar_sku_maestro_lineas(url_gs=""):
+    mapa_lineas = {}
+    u = str(url_gs or "").strip()
+    base_id = "18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M"
+    if "docs.google.com/spreadsheets/d/" in u:
+        base_id = u.split("/d/", 1)[1].split("/", 1)[0]
+    url_maestro = f"https://docs.google.com/spreadsheets/d/{base_id}/gviz/tq?tqx=out:csv&sheet=SKU_Maestro"
+    try:
+        r = requests.get(url_maestro, headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=15, allow_redirects=True)
+        if r.status_code == 200:
+            reader = csv.reader(io.StringIO(r.text or ""))
+            filas = [row for row in reader if any(str(c or "").strip() for c in row)]
+            if len(filas) >= 2:
+                enc = [norm_mayus_limpio(c) for c in filas[0]]
+                idx_linea = next(
+                    (i for i, h in enumerate(enc) if any(k in h for k in ["LINEA DE INVENTARIO", "LÍNEA DE INVENTARIO", "LINEA", "CATEGORIA", "CATEGORÍA", "FAMILIA", "GRUPO"])),
+                    1,
+                )
+                for row in filas[1:]:
+                    if not row:
+                        continue
+                    sku_raw = str(row[0] or "").strip()
+                    if not sku_raw:
+                        continue
+                    linea_val = norm_mayus_limpio(row[idx_linea]) if idx_linea < len(row) else ""
+                    if not linea_val or linea_val in {"SIN MOV", "SIN_MOV", "NONE", "NAN", "0"}:
+                        continue
+                    for k in {sku_raw.upper(), _normalizar_sku_clave(sku_raw)}:
+                        if k:
+                            mapa_lineas.setdefault(k, linea_val)
+    except Exception as e:
+        log_err(f"SKU_Maestro lineas: {e}", origen="SKU_MAESTRO")
+    return mapa_lineas
+
+
+def resolver_linea_inventario(val_actual, cod_sku, mapa_lineas=None):
+    limpio = norm_mayus_limpio(val_actual)
+    if limpio and limpio not in {"SIN MOV", "SIN_MOV", "NONE", "NAN", "0"}:
+        return limpio
+    if mapa_lineas:
+        for k in {str(cod_sku or "").strip().upper(), _normalizar_sku_clave(cod_sku)}:
+            if k and mapa_lineas.get(k):
+                return mapa_lineas[k]
+    return limpio or "SIN MOV"
+
+
 def cargar_fuente_gs_externa(url_gs):
     u = str(url_gs or "").strip()
     if not u:
@@ -1959,7 +2012,7 @@ def limpiar_controles_bodega():
 
 
 with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
-    usuario = st.text_input("Correo Usuario / Custodio:", value="alexpajaritoruiz@icloud.com", key="usr_in").strip().lower()
+    usuario = st.text_input("Correo Usuario / Custodio:", value="tucorreo@dominio.com", key="usr_in").strip().lower()
     st.session_state["usr_act"] = usuario
     es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
     bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
@@ -2079,7 +2132,7 @@ if es_admin:
             st.session_state["flt_ciu"] = ciudad_def if ciudad_def in ciudades_disp else "TODAS"
         f_ciu = st.selectbox("Ciudad:", ciudades_disp, key="flt_ciu")
 
-        custodios_disp = ["TODOS"] + sorted([c for c in df_base_rep["Correo_Usuario"].unique() if c]) if not df_base_rep.empty else ["TODOS"]
+        custodios_disp = ["TODOS"] + sorted([c for c in df_base_rep["Correo_Usuario"].unique() if c and str(c).strip().lower() != "alexpajaritoruiz@icloud.com"]) if not df_base_rep.empty else ["TODOS"]
         if "flt_cus" not in st.session_state or st.session_state["flt_cus"] not in custodios_disp:
             st.session_state["flt_cus"] = "TODOS"
         f_cus = st.selectbox("Custodio:", custodios_disp, key="flt_cus")
@@ -2184,6 +2237,8 @@ dm_up, nac_up_alt = _cargar_archivo_flexible(up_piv, es_nac=False)
 dm_loc = cargar_pivot(pivot_path, None)
 nac_loc = cargar_nac(nac_path, None)
 
+_lineas_maestro_gs = cargar_sku_maestro_lineas(st.session_state.get("fuente_gs_url", ""))
+st.session_state["_mapa_linea_sku_maestro"] = _lineas_maestro_gs
 dict_maestro = dict(dm_loc)
 for k_s, v_d in dm_gs.items():
     dict_maestro.setdefault(k_s, {}).update(v_d)
@@ -2318,8 +2373,21 @@ with tab_op:
         skus_unicos = skus_lote_pool[ini_idx:fin_idx]
         rango_txt = f"Lote #{int(lote_sel)}/{total_lotes_seg} ({min(ini_idx + 1, len(skus_lote_pool)) if skus_lote_pool else 0}-{min(fin_idx, len(skus_lote_pool))} de {len(skus_lote_pool)})"
 
-    if f_btn_col.button("Siguiente lote →", use_container_width=True, key=f"btn_sig_lote_{bod_norm}_{cap_v}"):
-        st.session_state["lote_dia_idx"] = (int(lote_sel) % total_lotes_seg) + 1
+    _b1, _b2 = f_btn_col.columns(2)
+    if _b1.button("Siguiente →", use_container_width=True, key=f"btn_sig_lote_{bod_norm}_{cap_v}"):
+        _nxt_l = (int(lote_sel) % total_lotes_seg) + 1
+        st.session_state["lote_dia_idx"] = _nxt_l
+        st.session_state["lote_idx_in"] = _nxt_l
+        st.session_state["sku_pend_scan"] = ""
+        st.session_state["scan_confirmado_cant"] = False
+        st.rerun()
+    if _b2.button("Nuevo lote", use_container_width=True, key=f"btn_nuevo_lote_{bod_norm}_{cap_v}"):
+        _nuevo_l = 1 if int(lote_sel) >= total_lotes_seg else int(lote_sel) + 1
+        st.session_state["lote_dia_idx"] = _nuevo_l
+        st.session_state["lote_idx_in"] = _nuevo_l
+        st.session_state["cap_v"] = int(st.session_state.get("cap_v", 0)) + 1
+        st.session_state["sku_pend_scan"] = ""
+        st.session_state["scan_confirmado_cant"] = False
         st.rerun()
 
     tot_teo_bod = len(skus_unicos)
@@ -2367,6 +2435,22 @@ with tab_op:
                   el.querySelectorAll("span, div").forEach(ch => {
                     ch.style.fontWeight = "900";
                   });
+                }
+              });
+              const cells = doc.querySelectorAll("table td");
+              cells.forEach(td => {
+                const t = (td.textContent || "").trim();
+                if (t === "AUDITADO" || t.includes("[AUDITADO]")) {
+                  const tr = td.parentElement;
+                  if (tr && tr.tagName === "TR") {
+                    tr.style.fontWeight = "800";
+                    tr.querySelectorAll("td").forEach(c => { c.style.fontWeight = "800"; });
+                  }
+                  td.style.fontWeight = "900";
+                  td.style.color = "#065F46";
+                } else if (t === "PENDIENTE" || t.includes("[PENDIENTE]")) {
+                  td.style.fontWeight = "600";
+                  td.style.color = "#92400E";
                 }
               });
             } catch (e) {}
@@ -2440,7 +2524,7 @@ with tab_op:
         motivo = norm_mayus_limpio(r_m1.text_input("Motivo Reverso (Col K obligatorio si Q < 0):", key=f"mot_{bod_norm}_{cap_v}"))
         if not es_admin:
             pin_ingresado = r_m2.text_input("PIN Autorización (4 dígitos):", max_chars=4, key=f"pin_{bod_norm}_{cap_v}").strip()
-            pin_valido_cust = bool(pin_ingresado) and (normalizar_pin_4d(pin_ingresado, defecto="") == pin_autorizacion_act and len(pin_ingresado) == 4)
+            pin_valido_cust = bool(pin_ingresado) and pin_ingresado.isdigit() and len(pin_ingresado) == 4 and (normalizar_pin_4d(pin_ingresado, defecto="") == pin_autorizacion_act)
             if pin_ingresado and not pin_valido_cust:
                 st.warning("PIN de autorización incorrecto: el reverso quedará **PENDIENTE_APROBACION** para revisión del admin.")
             elif pin_valido_cust:
@@ -2638,8 +2722,14 @@ with tab_op:
                         st_teo_r = num_es(row[idx_b], max_abs=1e12) if (idx_b < len(row) and sku_habilitado_movimiento(row, muestreo=muestreo)) else 0.0
                         c_unit_r = obtener_costo_nac_col_w(row)
                         break
-            if not encontrado_nac_r and (bod_norm, cod_sku) in teo_bod_sku_hist:
-                st_teo_r = float(teo_bod_sku_hist[(bod_norm, cod_sku)])
+            if (not encontrado_nac_r or st_teo_r == 0.0) and (bod_norm, cod_sku) in teo_bod_sku_hist:
+                _hist_v = float(teo_bod_sku_hist[(bod_norm, cod_sku)])
+                if _hist_v != 0.0 or not encontrado_nac_r:
+                    st_teo_r = _hist_v
+            if st_teo_r == 0.0:
+                _art_teo = num_es(art.get("QSA_Teorico", art.get("Q(SA) TEÓRICO", art.get("Q(SA) TEORICO", 0))), max_abs=1e12)
+                if _art_teo != 0.0:
+                    st_teo_r = _art_teo
             if c_unit_r <= 0:
                 c_unit_r = limpiar_costo_unit(art.get("COSTO UNITARIO", 0))
             if c_unit_r <= 0:
@@ -2657,7 +2747,17 @@ with tab_op:
                 and es_computable_en_consolidado(r)
             )
             now = datetime.now()
-            tx_id_nuevo = f"TX-{now.strftime('%Y%m%d%H%M%S')}"
+            _seq_tx = int(st.session_state.get("_seq_tx_cnt", 0)) + 1
+            st.session_state["_seq_tx_cnt"] = _seq_tx
+            tx_id_nuevo = f"TX-{now.strftime('%Y%m%d%H%M%S')}-{now.microsecond // 1000:03d}-{_seq_tx % 100:02d}"
+            _firma_envio = f"{periodo_act}|{bod_norm}|{cod_sku}|{q_reg}|{motivo.strip()}"
+            _prev_firma = st.session_state.get("_ultima_firma_tx")
+            _prev_ts = float(st.session_state.get("_ultimo_ts_tx", 0.0))
+            if _prev_firma == _firma_envio and (now.timestamp() - _prev_ts) < 2.0:
+                st.warning("Envío duplicado bloqueado (menos de 2 segundos para el mismo SKU y cantidad).")
+                st.stop()
+            st.session_state["_ultima_firma_tx"] = _firma_envio
+            st.session_state["_ultimo_ts_tx"] = now.timestamp()
             motivo_final = motivo
             if q_reg < 0:
                 if es_admin:
@@ -2676,7 +2776,11 @@ with tab_op:
             )
             desc_r = flex_r("DESCRIPCIÓN", "DESCRIPCION", "DESC")
             prov_r = norm_mayus_limpio(flex_r("PROVEEDOR", "COD_PROV", "PROV"))
-            linea_r = norm_mayus_limpio(flex_r("LÍNEA DE INVENTARIO", "LINEA DE INVENTARIO", "LINEA", "INVENTARIO"))
+            linea_r = resolver_linea_inventario(
+                flex_r("LÍNEA DE INVENTARIO", "LINEA DE INVENTARIO", "LINEA", "INVENTARIO"),
+                cod_sku,
+                st.session_state.get("_mapa_linea_sku_maestro", {}),
+            )
             alt_r = norm_mayus_limpio(flex_r("ALTERNO", "ALT"))
             und_r = norm_mayus_limpio(flex_r("UNIDAD", "UND"))
             abc_r = mapa_abcxyz.get(cod_sku, {}).get("ABCXYZ", "CZ")
