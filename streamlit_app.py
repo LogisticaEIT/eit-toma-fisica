@@ -37,7 +37,7 @@ import pandas as pd
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 st.set_page_config(
-    page_title="Toma Física & Muestreo ABCXYZ V7 gPro",
+    page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -2235,7 +2235,7 @@ cap_v = st.session_state["cap_v"]
 # ==============================================================================
 # CABECERA + PESTAÑAS SEGÚN ROL (ADMIN VS CUSTODIO)
 # ==============================================================================
-st.markdown('<div class="main-title notranslate" translate="no">Toma Física & Muestreo ABCXYZ V7 gPro</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-title notranslate" translate="no">Toma Física & Muestreo ABCXYZ V9 gPro</div>', unsafe_allow_html=True)
 st.caption(
     f"Script: `{RUTA_SCRIPT}` | Modificado: `{f_script}` | NAC: `{fecha_nac}` | PIVOT: `{fecha_pivot}` | "
     f"Respaldo GS/Hist: `{len(regs_respaldo_all)}` tx (`{len(ficha_sku_hist)}` SKUs) | "
