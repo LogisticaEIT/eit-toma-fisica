@@ -34,149 +34,17 @@ import pandas as pd
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-st.markdown('<style>[data-testid="stExpander"], [data-testid="stExpander"] details, [data-testid="stExpander"] summary, [data-testid="stExpander"] summary *, [data-testid="stExpanderDetails"] { background-color: #111827 !important; color: #f8fafc !important; } [data-testid="stSidebar"] [data-testid="stDateInput"] *, [data-testid="stSidebar"] [data-testid="stDateInput"] input, [data-testid="stSidebar"] [data-testid="stDateInput"] div, [data-testid="stSidebar"] [data-testid="stDateInput"] span { background-color: #1e293b !important; color: #ffffff !important; border-color: #475569 !important; opacity: 1 !important; } [data-testid="stAlert"], [data-testid="stNotification"], [data-testid="stNotificationContentInfo"], [data-testid="stNotificationContentWarning"] { background-color: rgba(234, 179, 8, 0.16) !important; color: #fef08a !important; border: 1px solid #eab308 !important; } [data-testid="stAlert"] *, [data-testid="stNotification"] * { color: #fef08a !important; opacity: 1 !important; }</style>', unsafe_allow_html=True)
 st.set_page_config(
     page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+st.markdown('<style>\nhtml, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], .main, .block-container, [data-testid="stHeader"] {\n    background-color: #0b1120 !important;\n    color: #f8fafc !important;\n}\n[data-testid="stSidebar"], [data-testid="stSidebar"] > div {\n    background-color: #111827 !important;\n    border-right: 1px solid #1e293b !important;\n}\n[data-testid="stExpander"], [data-testid="stExpander"] details, [data-testid="stExpander"] summary, [data-testid="stExpander"] summary *, [data-testid="stExpanderDetails"] {\n    background-color: #1e293b !important;\n    color: #f8fafc !important;\n}\n[data-testid="stSidebar"] label, [data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] div,\n.stApp label, .stApp p, .stApp span, .stApp h1, .stApp h2, .stApp h3, [data-testid="stWidgetLabel"] *, .stTabs button {\n    color: #f8fafc !important;\n    opacity: 1 !important;\n}\n[data-testid="stDateInput"] input, [data-testid="stDateInput"] div, [data-testid="stDateInput"] span {\n    background-color: #1e293b !important;\n    color: #ffffff !important;\n    border-color: #475569 !important;\n    opacity: 1 !important;\n    font-weight: 700 !important;\n}\n.stApp input, .stApp textarea, [data-baseweb="select"] > div, [data-baseweb="input"] > div {\n    background-color: #fef3c7 !important;\n    color: #0f172a !important;\n    border: 1.5px solid #d97706 !important;\n    font-weight: 700 !important;\n}\n[data-baseweb="select"] * { color: #0f172a !important; }\n[data-testid="stSidebar"] [data-baseweb="select"] > div {\n    background-color: #1e293b !important;\n    color: #fef3c7 !important;\n    border-color: #f59e0b !important;\n}\n[data-testid="stSidebar"] [data-baseweb="select"] * { color: #fef3c7 !important; }\n::placeholder { color: #475569 !important; opacity: 1 !important; }\n[data-testid="stAlert"], [data-testid="stNotification"] {\n    background-color: rgba(234, 179, 8, 0.16) !important;\n    border: 1px solid #eab308 !important;\n    color: #fef08a !important;\n}\n[data-testid="stAlert"] *, [data-testid="stNotification"] * { color: #fef08a !important; opacity: 1 !important; }\n.stButton > button, .stDownloadButton > button, button[kind="primary"], button[kind="secondary"] {\n    background: linear-gradient(135deg, #ea580c 0%, #f97316 100%) !important;\n    color: #ffffff !important;\n    border: 1px solid #fb923c !important;\n    font-weight: 700 !important;\n    opacity: 1 !important;\n    -webkit-text-fill-color: #ffffff !important;\n}\n.stButton > button *, .stDownloadButton > button *, button[kind="primary"] *, button[kind="secondary"] * {\n    color: #ffffff !important;\n    opacity: 1 !important;\n    -webkit-text-fill-color: #ffffff !important;\n}\n.main-title {\n    background: #111827 !important;\n    color: #ffffff !important;\n    padding: 14px 18px;\n    border-radius: 10px;\n    font-size: 20px !important;\n    font-weight: 800;\n    border-bottom: 4px solid #f97316;\n    margin-bottom: 8px;\n}\n.card-box, .chart-card {\n    background: #111827 !important;\n    border: 1px solid #334155 !important;\n    border-radius: 10px;\n    padding: 14px;\n    margin-bottom: 12px;\n    color: #f8fafc !important;\n}\ntable.tf-table { width: 100%; border-collapse: collapse; background: #111827 !important; }\ntable.tf-table thead th {\n    background-color: #0f172a !important;\n    color: #ffffff !important;\n    padding: 8px 10px !important;\n    border: 1px solid #334155 !important;\n}\ntable.tf-table tbody td {\n    padding: 7px 10px !important;\n    border: 1px solid #334155 !important;\n    color: #f8fafc !important;\n    background-color: #162033 !important;\n}\n</style>', unsafe_allow_html=True)
+
 
 st.markdown(
     """
-<style>
-    .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], .main {
-        background-color: #F8FAFC !important;
-        color: #0F172A !important;
-    }
-    [data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"] {
-        background-color: #F8FAFC !important;
-        color: #0F172A !important;
-    }
-    [data-testid="stSidebarCollapsedControl"],
-    [data-testid="stSidebarCollapsedControl"] button,
-    [data-testid="stSidebarCollapsedControl"] svg,
-    [data-testid="stHeader"] button,
-    [data-testid="stHeader"] svg {
-        color: #0F172A !important;
-        fill: #0F172A !important;
-        opacity: 1 !important;
-    }
-    [data-testid="stSidebarCollapsedControl"] button {
-        background-color: #FEF3C7 !important;
-        border: 2px solid #D97706 !important;
-        border-radius: 8px !important;
-    }
-    [data-testid="stSidebar"] { background-color: #0F172A !important; color: #F8FAFC !important; }
-    [data-testid="stSidebar"] label, [data-testid="stSidebar"] p, [data-testid="stSidebar"] span,
-    [data-testid="stSidebar"] div, [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3,
-    [data-testid="stSidebar"] summary {
-        color: #F8FAFC !important;
-    }
-    [data-testid="stSidebar"] details,
-    [data-testid="stSidebar"] [data-testid="stExpander"] details {
-        background-color: #1E293B !important;
-        border: 1px solid #334155 !important;
-        border-radius: 8px !important;
-        margin-bottom: 6px !important;
-        padding: 2px 4px !important;
-    }
-    [data-testid="stSidebar"] input {
-        background-color: #0F172A !important; color: #FEF3C7 !important; border: 1px solid #F59E0B !important; font-weight: 700 !important;
-    }
-    [data-testid="stSidebar"] [data-baseweb="select"] > div {
-        background-color: #0F172A !important; color: #FEF3C7 !important; border: 1px solid #F59E0B !important; font-weight: 700 !important;
-    }
-    [data-baseweb="select"] * { color: #451A03 !important; }
-    [data-testid="stSidebar"] [data-baseweb="select"] * { color: #FEF3C7 !important; }
-    [data-testid="stSidebar"] hr {
-        border-color: #475569 !important;
-        margin: 10px 0 !important;
-    }
-    [data-testid="stMain"] [data-testid="stExpander"] summary,
-    [data-testid="stMain"] [data-testid="stExpander"] summary *,
-    [data-testid="stMain"] [data-testid="stTabs"] button,
-    [data-testid="stMain"] [data-testid="stTabs"] button * {
-        color: #0F172A !important;
-        font-weight: 700 !important;
-    }
-    [data-testid="stMain"] [data-testid="stExpander"] details {
-        background-color: #FFFFFF !important;
-        border: 1px solid #CBD5E1 !important;
-        border-radius: 8px !important;
-    }
-    .main-title {
-        background: #0F172A; color: #FFFFFF !important; padding: 14px 18px; border-radius: 10px;
-        font-size: 20px !important; font-weight: 800; border-bottom: 4px solid #F59E0B; margin-bottom: 8px;
-    }
-    .card-box { background: #FFFFFF !important; border: 1px solid #CBD5E1; border-radius: 10px; padding: 14px; margin-bottom: 12px; color: #0F172A !important; max-width: 100%; box-sizing: border-box; }
-    .stTextInput input, .stNumberInput input, [data-testid="stMain"] [data-baseweb="select"] > div {
-        background-color: #FEF3C7 !important; color: #451A03 !important; font-weight: 700 !important; border: 2px solid #D97706 !important;
-    }
-    .stButton > button, .stDownloadButton > button,
-    .stButton > button *, .stDownloadButton > button *,
-    button[kind], button[kind] * {
-        color: #FFFFFF !important;
-        font-weight: 700 !important;
-        opacity: 1 !important;
-        -webkit-text-fill-color: #FFFFFF !important;
-    }
-    .stButton > button, .stDownloadButton > button {
-        background-color: #0F172A !important;
-        border: 1px solid #334155 !important;
-    }
-    .stButton > button:disabled, .stDownloadButton > button:disabled,
-    .stButton > button[disabled], .stDownloadButton > button[disabled] {
-        background-color: #334155 !important;
-        border: 1px solid #64748B !important;
-        color: #FFFFFF !important;
-        opacity: 1 !important;
-        -webkit-text-fill-color: #FFFFFF !important;
-    }
-    .stButton > button:disabled *, .stDownloadButton > button:disabled *,
-    .stButton > button[disabled] *, .stDownloadButton > button[disabled] * {
-        color: #FFFFFF !important;
-        opacity: 1 !important;
-        -webkit-text-fill-color: #FFFFFF !important;
-    }
-    .saldo-box {
-        background: #EFF6FF; border: 2px solid #2563EB; border-radius: 8px; padding: 10px 14px; text-align: center;
-    }
-    .saldo-lbl { font-size: 13px !important; font-weight: 700 !important; color: #1E3A8A !important; display: block; margin-bottom: 4px; }
-    .saldo-val { font-size: 22px !important; font-weight: 900 !important; color: #0F172A !important; display: block; }
-    .scan-alert {
-        background: #DCFCE7; border: 2px solid #16A34A; color: #14532D !important;
-        border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-weight: 800; font-size: 14px;
-    }
-    .last-tx-banner {
-        background: #F0FDF4; border: 1px solid #86EFAC; border-left: 5px solid #16A34A;
-        border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 13.5px; color: #0F172A !important;
-    }
-    .chart-card {
-        background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; padding: 14px; margin-bottom: 14px;
-    }
-    .chart-title {
-        font-size: 17px !important; font-weight: 800 !important; color: #0F172A !important; margin-bottom: 8px;
-    }
-    .abcxyz-badge {
-        display: inline-block; padding: 2px 8px; border-radius: 6px; font-weight: 800;
-        font-size: 12px; background: #1E293B; color: #FEF3C7; border: 1px solid #F59E0B;
-    }
-    table.tf-table { width: 100%; border-collapse: collapse; background: #FFFFFF; }
-    table.tf-table thead th {
-        background-color: #0F172A !important; color: #FFFFFF !important; padding: 8px 10px !important;
-        text-align: left !important; font-weight: 700 !important; border: 1px solid #334155 !important; white-space: nowrap;
-    }
-    table.tf-table tbody td {
-        padding: 7px 10px !important; border: 1px solid #CBD5E1 !important; color: #0F172A !important;
-        background-color: #FFFFFF !important; font-size: 13px !important; white-space: nowrap;
-    }
-    @media (max-width: 768px) {
-        .main-title { font-size: 17px !important; padding: 11px 13px; }
-        .card-box { padding: 10px; }
-        .saldo-val { font-size: 18px !important; }
-        table.tf-table thead th, table.tf-table tbody td { padding: 5px 7px !important; font-size: 12px !important; }
-    }
-</style>
+
 """,
     unsafe_allow_html=True,
 )
@@ -700,15 +568,7 @@ def render_hoja_a4_etiquetas(cola, cod_label="LBL-EIT-A4", ancho_mm=58, alto_mm=
         </button>
         <span style="font-size:12px;color:#334155;font-weight:700;">A4 márgenes reducidos • {ancho_mm}×{alto_mm} mm con línea punteada • CODE128 con zona quieta</span>
       </div>
-      <style>
-        @page {{ size: A4 portrait; margin: 4mm; }}
-        @media print {{
-          body * {{ visibility: hidden; }}
-          .hoja-a4, .hoja-a4 * {{ visibility: visible; }}
-          .hoja-a4 {{ position: relative; width: 100% !important; min-height: auto !important; padding: 0 !important; border: none !important; margin: 0 !important; page-break-after: always; }}
-          button {{ display: none !important; }}
-        }}
-      </style>
+      
       {''.join(bloques_html)}
     </div>
     """
