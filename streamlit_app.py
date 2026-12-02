@@ -1,7 +1,8 @@
 # ==============================================================================
 # MÓDULO DE CUSTODIOS & TOMA FÍSICA: TomaFisicaApp.py (V9 gPro - ABCXYZ Producción)
 # ==============================================================================
-# cd /d "C:\Users\hp\TomaFisica_Oficial_GitHub" && python -m streamlit run streamlit_app.py# ==============================================================================
+# cd /d "C:\Users\hp\TomaFisica_Oficial_GitHub" && python -m streamlit run streamlit_app.py
+# ==============================================================================
 # -*- coding: utf-8 -*-
 
 
