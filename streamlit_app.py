@@ -245,7 +245,7 @@ MAPEO_BOD_COL = {"01": 5, "03": 6, "04": 7, "05": 8, "3V": 9, "5V": 10}
 IDX_TOTAL_NAC = 11
 IDX_COL_V = 21
 IDX_COL_W = 22
-MAX_COSTO_UNIT = 1000000.0
+MAX_COSTO_UNIT = 25000.0
 
 CUSTODIO_BOD = {
     
@@ -1873,7 +1873,7 @@ def _parsear_filas_a_maestro_y_nac(filas):
                     bods_vistas.add(nb)
                 if "TOTAL" in h and "DISPONIBLE" in h and IDX_TOTAL_NAC < len(fila_nac) and vs_cell != "":
                     fila_nac[IDX_TOTAL_NAC] = row[i]
-                if "COSTO" in h and ("UNIT" in h or h == "COSTO" or "W" == h) and vs_cell != "":
+                if ("UNIT" in h or h in ["COSTO", "W", "P_UNIT", "P.U."]) and "TOTAL" not in h and vs_cell != "":
                     fila_nac[IDX_COL_W] = row[i]
                 if (h in ["V", "MOV", "HAB", "MUESTREO"] or "RENFACT" in h) and vs_cell != "":
                     fila_nac[IDX_COL_V] = row[i]
@@ -2044,7 +2044,18 @@ def limpiar_controles_bodega():
 
 
 with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
-    usuario = st.text_input("Correo Usuario / Custodio:", value="tucorreo@dominio.com", key="usr_in").strip().lower()
+    _qp = getattr(st, "query_params", {})
+    _q_cust = str(_qp.get("cust", "") or "").strip().lower()
+    if _q_cust and "@" in _q_cust and not st.session_state.get("usr_in"):
+        st.session_state["usr_in"] = _q_cust
+    _def_usr = st.session_state.get("usr_in") or (_q_cust if "@" in _q_cust else "tucorreo@dominio.com")
+    usuario = st.text_input("Correo Usuario / Custodio:", value=_def_usr, key="usr_in").strip().lower()
+    if usuario and "@" in usuario and usuario != "tucorreo@dominio.com":
+        try:
+            if hasattr(st, "query_params"):
+                st.query_params["cust"] = usuario
+        except Exception:
+            pass
     st.session_state["usr_act"] = usuario
     es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
     bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
@@ -2371,7 +2382,7 @@ with tab_op:
     ya_aud = {
         norm_mayus_limpio(r.get("COD_SKU", ""))
         for r in regs_respaldo_all
-        if str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and es_computable_en_consolidado(r) and str(r.get("ESTADO", "")).strip().upper() in {"CUADRADO (OK)", "SOBRANTE", "FALTANTE"}
+        if (str(r.get("Periodo", "")).strip() == periodo_act or (_ym and str(r.get("Periodo", "")).strip().startswith(_ym))) and norm_bod(r.get("Bodega", "")).lstrip("0") == _b_cmp and es_computable_en_consolidado(r) and norm_est(r.get("ESTADO", "")) in {"CUADRADO (OK)", "SOBRANTE", "FALTANTE"}
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
