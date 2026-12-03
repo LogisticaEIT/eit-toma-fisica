@@ -1,3 +1,4 @@
+import re
 # ==============================================================================
 # MÓDULO DE CUSTODIOS & TOMA FÍSICA: TomaFisicaApp.py (V9 gPro - ABCXYZ Producción)
 # Ruta local : C:\Users\hp\TomaFisica_Oficial_GitHub
@@ -36,12 +37,14 @@ import pandas as pd
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-st.markdown('<style>[data-testid="stExpander"], [data-testid="stExpander"] details, [data-testid="stExpander"] summary, [data-testid="stExpander"] summary *, [data-testid="stExpanderDetails"] { background-color: #111827 !important; color: #f8fafc !important; } [data-testid="stSidebar"] [data-testid="stDateInput"] *, [data-testid="stSidebar"] [data-testid="stDateInput"] input, [data-testid="stSidebar"] [data-testid="stDateInput"] div, [data-testid="stSidebar"] [data-testid="stDateInput"] span { background-color: #1e293b !important; color: #ffffff !important; border-color: #475569 !important; opacity: 1 !important; } [data-testid="stAlert"], [data-testid="stNotification"], [data-testid="stNotificationContentInfo"], [data-testid="stNotificationContentWarning"] { background-color: rgba(234, 179, 8, 0.16) !important; color: #fef08a !important; border: 1px solid #eab308 !important; } [data-testid="stAlert"] *, [data-testid="stNotification"] * { color: #fef08a !important; opacity: 1 !important; }</style>', unsafe_allow_html=True)
 st.set_page_config(
     page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+st.markdown("<style>.main .block-container, .main label, .main p, .main span, .main div[data-testid='stMarkdownContainer'] p, .main div[data-testid='stCaptionContainer'], .main [data-testid='stWidgetLabel'] label, .main [data-testid='stWidgetLabel'] p, .main [data-testid='stCheckbox'] label span { color: #0f172a !important; opacity: 1 !important; }.main h1, .main h2, .main h3, .main h4 { color: #0f172a !important; opacity: 1 !important; }[data-testid='stExpander'], [data-testid='stExpander'] details, [data-testid='stExpander'] summary, [data-testid='stExpander'] summary *, [data-testid='stExpanderDetails'] { background-color: #111827 !important; color: #f8fafc !important; opacity: 1 !important; }[data-testid='stSidebar'], [data-testid='stSidebar'] label, [data-testid='stSidebar'] p, [data-testid='stSidebar'] span { color: #f8fafc !important; opacity: 1 !important; }[data-testid='stSidebar'] input, [data-testid='stSidebar'] [data-baseweb='select'] * { color: #f8fafc !important; opacity: 1 !important; }</style>", unsafe_allow_html=True)
+
+st.markdown('<style>[data-testid="stExpander"], [data-testid="stExpander"] details, [data-testid="stExpander"] summary, [data-testid="stExpander"] summary *, [data-testid="stExpanderDetails"] { background-color: #111827 !important; color: #f8fafc !important; } [data-testid="stSidebar"] [data-testid="stDateInput"] *, [data-testid="stSidebar"] [data-testid="stDateInput"] input, [data-testid="stSidebar"] [data-testid="stDateInput"] div, [data-testid="stSidebar"] [data-testid="stDateInput"] span { background-color: #1e293b !important; color: #ffffff !important; border-color: #475569 !important; opacity: 1 !important; } [data-testid="stAlert"], [data-testid="stNotification"], [data-testid="stNotificationContentInfo"], [data-testid="stNotificationContentWarning"] { background-color: rgba(234, 179, 8, 0.16) !important; color: #fef08a !important; border: 1px solid #eab308 !important; } [data-testid="stAlert"] *, [data-testid="stNotification"] * { color: #fef08a !important; opacity: 1 !important; }</style>', unsafe_allow_html=True)
 
 st.markdown(
     """
@@ -1381,18 +1384,27 @@ def obtener_costo_nac_col_w(row):
     return 0.0
 
 
+def _sku_4dig_ok(cod_str):
+    s = str(cod_str or "").strip().upper()
+    if not s or s in {"NONE", "NAN", "NULL", "SKU", "COD_SKU"}:
+        return False
+    if len(s) < 3 or re.fullmatch(r"(?:0?[1-9]|[1-9][0-9]|[0-9]{1,2}V)", s):
+        return False
+    return bool(re.fullmatch(r"[A-Z0-9._-]{3,}", s))
+
+
 def _escanear_nac_bod(nac_rows, dict_maestro, idx_b, usar_muestreo):
     res_set, res_desc = set(), {}
-    if nac_rows and len(nac_rows) > 1:
+    if nac_rows and len(nac_rows) > 1 and isinstance(idx_b, int) and idx_b >= 0:
         for row in nac_rows[1:]:
-            if not row or len(row) == 0 or row[0] is None:
+            if not row or len(row) == 0 or row[0] is None or idx_b >= len(row):
                 continue
             sv = norm_mayus_limpio(row[0])
-            if not sv or sv in ["NONE", "NAN"]:
+            if not _sku_4dig_ok(sv):
                 continue
             if not sku_habilitado_movimiento(row, muestreo=usar_muestreo):
                 continue
-            saldo_bod = num_es(row[idx_b], max_abs=1e12) if idx_b < len(row) else 0.0
+            saldo_bod = num_es(row[idx_b], max_abs=1e12)
             if saldo_bod > 0:
                 res_set.add(sv)
                 if sv not in res_desc:
@@ -1406,15 +1418,15 @@ def obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod, muestreo=True, reg
     skus_set, desc_map = _escanear_nac_bod(nac_rows, dict_maestro, idx_b, muestreo)
     if not skus_set and muestreo:
         skus_set, desc_map = _escanear_nac_bod(nac_rows, dict_maestro, idx_b, False)
-    if regs_respaldo:
+    if regs_respaldo and not skus_set:
         for r in regs_respaldo:
             if isinstance(r, dict) and norm_bod(r.get("Bodega", "")) == bod_n:
                 sv = norm_mayus_limpio(r.get("COD_SKU", ""))
                 teo_v = num_es(r.get("QSA_Teorico", r.get("Q(SA) TEÓRICO", r.get("Q(SA) TEORICO", 0))), max_abs=1e12)
-                if sv and (teo_v > 0 or not skus_set):
+                if _sku_4dig_ok(sv) and teo_v > 0:
                     skus_set.add(sv)
                     if sv not in desc_map:
-                        desc_map[sv] = str(r.get("DESCRIPCIÓN", "") or dict_maestro.get(sv, {}).get("DESCRIPCIÓN", "") or "").strip()
+                        desc_map[sv] = str(r.get("DESCRIPCIÓN", "") or r.get("DESCRIPCION", "") or dict_maestro.get(sv, {}).get("DESCRIPCIÓN", "") or "").strip()
     return sorted(skus_set), desc_map
 
 
@@ -2445,7 +2457,9 @@ with tab_op:
         rango_txt = f"Lote #{int(lote_sel)}/{total_lotes_seg} ({min(ini_idx + 1, len(skus_lote_pool)) if skus_lote_pool else 0}-{min(fin_idx, len(skus_lote_pool))} de {len(skus_lote_pool)})"
 
     if f_btn_col.button("Siguiente lote →", use_container_width=True, key=f"btn_sig_lote_{bod_norm}_{cap_v}"):
-        st.session_state["lote_dia_idx"] = (int(lote_sel) % total_lotes_seg) + 1
+        _nxt_lote = (int(lote_sel) % total_lotes_seg) + 1
+        st.session_state["lote_dia_idx"] = _nxt_lote
+        st.session_state[f"lote_op_{bod_norm}_{cap_v}"] = _nxt_lote
         st.rerun()
 
     tot_teo_bod = len(skus_unicos)
@@ -2876,8 +2890,14 @@ def render_dashboard_avance_admin(regs_all, skus_univ, mapa_abc_univ, desc_univ,
     st.subheader("Dashboard de Avance de Toma Física hacia el 100 % (Solo Admin)")
     import numpy as np
     import pandas as pd
-    import plotly.express as px
-    import plotly.graph_objects as go
+    try:
+        import plotly.express as px
+        import plotly.graph_objects as go
+        _HAS_PLOTLY = True
+    except Exception:
+        px = None
+        go = None
+        _HAS_PLOTLY = False
 
     _auditados_set = {
         norm_mayus_limpio(r.get("COD_SKU", ""))
@@ -2926,6 +2946,9 @@ def render_dashboard_avance_admin(regs_all, skus_univ, mapa_abc_univ, desc_univ,
     sel_ciu = c1.selectbox("Ciudad", ciudades_d, key="dash_ciu_sel")
     df_f = df_d if sel_ciu == "Todas" else df_d[df_d["ciudad"] == sel_ciu]
 
+    if not _HAS_PLOTLY:
+        st.info("Graficos Plotly no disponibles en este entorno; revisa las tablas metricas de avance abajo.")
+        return
     bods_d = ["Todas"] + sorted(df_f["bodega"].dropna().unique().tolist())
     sel_bod = c2.selectbox("Bodega", bods_d, key="dash_bod_sel")
     if sel_bod != "Todas":
@@ -3288,3 +3311,39 @@ span[data-baseweb="tag"] * {
 }
 </style>
 """, unsafe_allow_html=True)
+
+# === CSS ALTO CONTRASTE DEFINITIVO ===
+st.markdown('''<style>
+.stApp, .main, .main .block-container, [data-testid='stAppViewContainer'] {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+.main label, .main p, .main span, .main div, .main h1, .main h2, .main h3, .main h4, .main small {
+  color: #0f172a !important;
+  opacity: 1 !important;
+}
+[data-testid='stWidgetLabel'] label, [data-testid='stWidgetLabel'] p, [data-testid='stWidgetLabel'] span {
+  color: #0f172a !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+}
+[data-baseweb='select'] *, [data-testid='stNumberInput'] input, [data-testid='stTextInput'] input {
+  color: #0f172a !important;
+  opacity: 1 !important;
+}
+.stTabs [data-baseweb='tab'] *, button[kind='secondary'] *, button[kind='primary'] * {
+  opacity: 1 !important;
+}
+[data-testid='stSidebar'] {
+  background-color: #0f172a !important;
+}
+[data-testid='stSidebar'] label, [data-testid='stSidebar'] p, [data-testid='stSidebar'] span, [data-testid='stSidebar'] div {
+  color: #f8fafc !important;
+  opacity: 1 !important;
+}
+[data-testid='stSidebar'] input {
+  color: #0f172a !important;
+  background-color: #ffffff !important;
+  opacity: 1 !important;
+}
+</style>''', unsafe_allow_html=True)
