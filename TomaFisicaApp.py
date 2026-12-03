@@ -81,15 +81,15 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], 
 [data-testid="stSidebar"] [data-baseweb="select"] * { color: #fef3c7 !important; }
 ::placeholder { color: #475569 !important; opacity: 1 !important; }
 [data-testid="stAlert"], [data-testid="stNotification"] {
-    background-color: rgba(234, 179, 8, 0.16) !important;
-    border: 1px solid #eab308 !important;
-    color: #fef08a !important;
+    background-color: #1e293b !important;
+    border: 1px solid #f59e0b !important;
+    color: #fef3c7 !important;
 }
-[data-testid="stAlert"] *, [data-testid="stNotification"] * { color: #fef08a !important; opacity: 1 !important; }
+[data-testid="stAlert"] *, [data-testid="stNotification"] * { color: #fef3c7 !important; opacity: 1 !important; -webkit-text-fill-color: #fef3c7 !important; }
 .stButton > button, .stDownloadButton > button, button[kind="primary"], button[kind="secondary"] {
-    background: linear-gradient(135deg, #ea580c 0%, #f97316 100%) !important;
+    background: linear-gradient(135deg, #c2410c 0%, #ea580c 100%) !important;
     color: #ffffff !important;
-    border: 1px solid #fb923c !important;
+    border: 1px solid #fdba74 !important;
     font-weight: 700 !important;
     opacity: 1 !important;
     -webkit-text-fill-color: #ffffff !important;
@@ -99,6 +99,8 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], 
     opacity: 1 !important;
     -webkit-text-fill-color: #ffffff !important;
 }
+[data-testid="stExpander"] summary { background-color: #1e293b !important; color: #f8fafc !important; border-radius: 8px !important; }
+[data-testid="stExpander"] summary * { color: #f8fafc !important; -webkit-text-fill-color: #f8fafc !important; }
 .main-title {
     background: #111827 !important;
     color: #ffffff !important;
@@ -1157,6 +1159,45 @@ def _clave_dedup(r):
     )
 
 
+def sincronizar_gs_a_json(forzar_refresco=False):
+    if forzar_refresco:
+        try:
+            leer_gs.clear()
+        except Exception:
+            pass
+    regs_gs = leer_gs()
+    if not isinstance(regs_gs, list) or not regs_gs:
+        return 0, 0
+    regs_validos = [r for r in regs_gs if isinstance(r, dict) and norm_mayus_limpio(r.get("ID_Tx", ""))]
+    if not regs_validos:
+        return 0, 0
+    regs_actuales = []
+    if os.path.exists(json_path):
+        try:
+            with open(json_path, "r", encoding="utf-8") as f:
+                d = json.load(f)
+                if isinstance(d, list):
+                    regs_actuales = d
+        except Exception as e:
+            log_err(f"Sync GS leer JSON: {e}", origen="SYNC_GS")
+    vistos = {norm_mayus_limpio(x.get("ID_Tx", "")) for x in regs_actuales if isinstance(x, dict) and norm_mayus_limpio(x.get("ID_Tx", ""))}
+    agregados = 0
+    for r in regs_validos:
+        tx = norm_mayus_limpio(r.get("ID_Tx", ""))
+        if tx and tx not in vistos:
+            regs_actuales.append(r)
+            vistos.add(tx)
+            agregados += 1
+    if agregados > 0:
+        carpeta_json = os.path.dirname(json_path)
+        if carpeta_json:
+            os.makedirs(carpeta_json, exist_ok=True)
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump(regs_actuales, f, indent=2, ensure_ascii=False)
+    st.session_state["mem_regs"] = regs_actuales
+    return agregados, len(regs_validos)
+
+
 def datos_combinados(incluir_gs=False):
     loc = cargar_json()
     res, vistos = [], set()
@@ -2047,14 +2088,22 @@ def limpiar_controles_bodega():
 with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     _qp = getattr(st, "query_params", {})
     _q_cust = str(_qp.get("cust", "") or "").strip().lower()
+    _admins_blk = {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"}
+    if _q_cust in _admins_blk:
+        _q_cust = ""
+    if str(st.session_state.get("usr_in", "")).strip().lower() in _admins_blk:
+        st.session_state.pop("usr_in", None)
     if _q_cust and "@" in _q_cust and not st.session_state.get("usr_in"):
         st.session_state["usr_in"] = _q_cust
-    _def_usr = st.session_state.get("usr_in") or (_q_cust if "@" in _q_cust else "tucorreo@dominio.com")
-    usuario = st.text_input("Correo Usuario / Custodio:", value=_def_usr, key="usr_in").strip().lower()
+    _def_usr = st.session_state.get("usr_in") or (_q_cust if "@" in _q_cust else "")
+    usuario = st.text_input("Correo Usuario / Custodio:", value=_def_usr, placeholder="tucorreo@dominio.com", key="usr_in").strip().lower()
     if usuario and "@" in usuario and usuario != "tucorreo@dominio.com":
         try:
             if hasattr(st, "query_params"):
-                st.query_params["cust"] = usuario
+                if usuario in _admins_blk:
+                    st.query_params.pop("cust", None)
+                else:
+                    st.query_params["cust"] = usuario
         except Exception:
             pass
     st.session_state["usr_act"] = usuario
@@ -2124,7 +2173,8 @@ if es_admin:
 incluir_gs_rep = True
 origen_label = "Local + GS"
 df_base_rep = prep_df(datos_combinados(incluir_gs=True))
-muestreo_rep = "Muestreo" in tipo_proc
+es_modo_comb = tipo_proc == "Auditoria Inventario Final"
+muestreo_rep = ("Muestreo" in tipo_proc) or ("Control de inventario" in tipo_proc)
 f_per = periodo_act
 f_bod = bod_norm
 f_ciu = ciudad_def
@@ -2232,10 +2282,11 @@ if es_admin:
             "o CSV/XLSX cargados / URL externa; con respaldo automático de Google Sheets e historial."
         )
         if st.button("Sincronizar datos fuente", use_container_width=True, key="btn_sync_fuentes"):
-            leer_gs.clear()
+            _ag_gs, _tot_gs = sincronizar_gs_a_json(forzar_refresco=True)
             cargar_pivot.clear()
             cargar_nac.clear()
             cargar_fuente_gs_externa.clear()
+            st.session_state["ultimo_tx_resumen"] = f"<b>Sync GS -> JSON:</b> {_ag_gs} nuevos de {_tot_gs} registros remotos."
             st.rerun()
 
         if st.button("Dejar memoria y JSON en 0", use_container_width=True, key="btn_reset_cero_admin"):
