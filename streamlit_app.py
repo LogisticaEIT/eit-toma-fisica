@@ -18,7 +18,9 @@ import html
 import random
 import urllib.parse
 import urllib3
-from datetime import date, datetime
+from datetime import date, datetime, timezone, timedelta
+TZ_EC = timezone(timedelta(hours=-5))
+def ahora_ec(): return datetime.now(TZ_EC).replace(tzinfo=None)
 try:
     import openpyxl
 except ImportError:
@@ -39,7 +41,97 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
-st.markdown('<style>\nhtml, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], .main, .block-container, [data-testid="stHeader"] {\n    background-color: #0b1120 !important;\n    color: #f8fafc !important;\n}\n[data-testid="stSidebar"], [data-testid="stSidebar"] > div {\n    background-color: #111827 !important;\n    border-right: 1px solid #1e293b !important;\n}\n[data-testid="stExpander"], [data-testid="stExpander"] details, [data-testid="stExpander"] summary, [data-testid="stExpander"] summary *, [data-testid="stExpanderDetails"] {\n    background-color: #1e293b !important;\n    color: #f8fafc !important;\n}\n[data-testid="stSidebar"] label, [data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] div,\n.stApp label, .stApp p, .stApp span, .stApp h1, .stApp h2, .stApp h3, [data-testid="stWidgetLabel"] *, .stTabs button {\n    color: #f8fafc !important;\n    opacity: 1 !important;\n}\n[data-testid="stDateInput"] input, [data-testid="stDateInput"] div, [data-testid="stDateInput"] span {\n    background-color: #1e293b !important;\n    color: #ffffff !important;\n    border-color: #475569 !important;\n    opacity: 1 !important;\n    font-weight: 700 !important;\n}\n.stApp input, .stApp textarea, [data-baseweb="select"] > div, [data-baseweb="input"] > div {\n    background-color: #fef3c7 !important;\n    color: #0f172a !important;\n    border: 1.5px solid #d97706 !important;\n    font-weight: 700 !important;\n}\n[data-baseweb="select"] * { color: #0f172a !important; }\n[data-testid="stSidebar"] [data-baseweb="select"] > div {\n    background-color: #1e293b !important;\n    color: #fef3c7 !important;\n    border-color: #f59e0b !important;\n}\n[data-testid="stSidebar"] [data-baseweb="select"] * { color: #fef3c7 !important; }\n::placeholder { color: #475569 !important; opacity: 1 !important; }\n[data-testid="stAlert"], [data-testid="stNotification"] {\n    background-color: rgba(234, 179, 8, 0.16) !important;\n    border: 1px solid #eab308 !important;\n    color: #fef08a !important;\n}\n[data-testid="stAlert"] *, [data-testid="stNotification"] * { color: #fef08a !important; opacity: 1 !important; }\n.stButton > button, .stDownloadButton > button, button[kind="primary"], button[kind="secondary"] {\n    background: linear-gradient(135deg, #ea580c 0%, #f97316 100%) !important;\n    color: #ffffff !important;\n    border: 1px solid #fb923c !important;\n    font-weight: 700 !important;\n    opacity: 1 !important;\n    -webkit-text-fill-color: #ffffff !important;\n}\n.stButton > button *, .stDownloadButton > button *, button[kind="primary"] *, button[kind="secondary"] * {\n    color: #ffffff !important;\n    opacity: 1 !important;\n    -webkit-text-fill-color: #ffffff !important;\n}\n.main-title {\n    background: #111827 !important;\n    color: #ffffff !important;\n    padding: 14px 18px;\n    border-radius: 10px;\n    font-size: 20px !important;\n    font-weight: 800;\n    border-bottom: 4px solid #f97316;\n    margin-bottom: 8px;\n}\n.card-box, .chart-card {\n    background: #111827 !important;\n    border: 1px solid #334155 !important;\n    border-radius: 10px;\n    padding: 14px;\n    margin-bottom: 12px;\n    color: #f8fafc !important;\n}\ntable.tf-table { width: 100%; border-collapse: collapse; background: #111827 !important; }\ntable.tf-table thead th {\n    background-color: #0f172a !important;\n    color: #ffffff !important;\n    padding: 8px 10px !important;\n    border: 1px solid #334155 !important;\n}\ntable.tf-table tbody td {\n    padding: 7px 10px !important;\n    border: 1px solid #334155 !important;\n    color: #f8fafc !important;\n    background-color: #162033 !important;\n}\n</style>', unsafe_allow_html=True)
+st.markdown("""<style>
+html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], .main, .block-container, [data-testid="stHeader"] {
+    background-color: #0b1120 !important;
+    color: #f8fafc !important;
+}
+[data-testid="stSidebar"], [data-testid="stSidebar"] > div {
+    background-color: #111827 !important;
+    border-right: 1px solid #1e293b !important;
+}
+[data-testid="stExpander"], [data-testid="stExpander"] details, [data-testid="stExpander"] summary, [data-testid="stExpander"] summary *, [data-testid="stExpanderDetails"] {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+}
+[data-testid="stSidebar"] label, [data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] div,
+.stApp label, .stApp p, .stApp span, .stApp h1, .stApp h2, .stApp h3, [data-testid="stWidgetLabel"] *, .stTabs button {
+    color: #f8fafc !important;
+    opacity: 1 !important;
+}
+[data-testid="stDateInput"] input, [data-testid="stDateInput"] div, [data-testid="stDateInput"] span {
+    background-color: #1e293b !important;
+    color: #ffffff !important;
+    border-color: #475569 !important;
+    opacity: 1 !important;
+    font-weight: 700 !important;
+}
+.stApp input, .stApp textarea, [data-baseweb="select"] > div, [data-baseweb="input"] > div {
+    background-color: #fef3c7 !important;
+    color: #0f172a !important;
+    border: 1.5px solid #d97706 !important;
+    font-weight: 700 !important;
+}
+[data-baseweb="select"] * { color: #0f172a !important; }
+[data-testid="stSidebar"] [data-baseweb="select"] > div {
+    background-color: #1e293b !important;
+    color: #fef3c7 !important;
+    border-color: #f59e0b !important;
+}
+[data-testid="stSidebar"] [data-baseweb="select"] * { color: #fef3c7 !important; }
+::placeholder { color: #475569 !important; opacity: 1 !important; }
+[data-testid="stAlert"], [data-testid="stNotification"] {
+    background-color: rgba(234, 179, 8, 0.16) !important;
+    border: 1px solid #eab308 !important;
+    color: #fef08a !important;
+}
+[data-testid="stAlert"] *, [data-testid="stNotification"] * { color: #fef08a !important; opacity: 1 !important; }
+.stButton > button, .stDownloadButton > button, button[kind="primary"], button[kind="secondary"] {
+    background: linear-gradient(135deg, #ea580c 0%, #f97316 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid #fb923c !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+.stButton > button *, .stDownloadButton > button *, button[kind="primary"] *, button[kind="secondary"] * {
+    color: #ffffff !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+.main-title {
+    background: #111827 !important;
+    color: #ffffff !important;
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 20px !important;
+    font-weight: 800;
+    border-bottom: 4px solid #f97316;
+    margin-bottom: 8px;
+}
+.card-box, .chart-card {
+    background: #111827 !important;
+    border: 1px solid #334155 !important;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+    color: #f8fafc !important;
+}
+table.tf-table { width: 100%; border-collapse: collapse; background: #111827 !important; }
+table.tf-table thead th {
+    background-color: #0f172a !important;
+    color: #ffffff !important;
+    padding: 8px 10px !important;
+    border: 1px solid #334155 !important;
+}
+table.tf-table tbody td {
+    padding: 7px 10px !important;
+    border: 1px solid #334155 !important;
+    color: #f8fafc !important;
+    background-color: #162033 !important;
+}
+.btn-celeste, .btn-celeste *, button[style*='#38bdf8'], button[style*='#7dd3fc'], button[style*='#bae6fd'], button[style*='#0ea5e9'], button[style*='skyblue'], button[style*='lightskyblue'] { color: #1e3a8a !important; -webkit-text-fill-color: #1e3a8a !important; font-weight: 800 !important; }
+</style>""", unsafe_allow_html=True)
 
 
 st.markdown(
@@ -71,7 +163,7 @@ st.session_state.setdefault("mem_regs", [])
 st.session_state.setdefault("pin_reverso_act", "7031")
 st.session_state.setdefault("cola_etiquetas", [])
 st.session_state.setdefault("cod_label_act", "LBL-EIT-A4")
-st.session_state.setdefault("fuente_gs_url", "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/export?format=csv")
+st.session_state.setdefault("fuente_gs_url", "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/gviz/tq?tqx=out:csv&sheet=NAC_Maestro")
 st.session_state.setdefault("sku_pend_scan", "")
 st.session_state.setdefault("scan_confirmado_cant", False)
 st.session_state.setdefault("ultimo_disparo_ts", 0.0)
@@ -153,10 +245,10 @@ MAPEO_BOD_COL = {"01": 5, "03": 6, "04": 7, "05": 8, "3V": 9, "5V": 10}
 IDX_TOTAL_NAC = 11
 IDX_COL_V = 21
 IDX_COL_W = 22
-MAX_COSTO_UNIT = 1000000.0
+MAX_COSTO_UNIT = 25000.0
 
 CUSTODIO_BOD = {
-    "alexpajaritoruiz@icloud.com": BODEGAS_OFICIALES,
+    
     "jlogistica.eit@gmail.com": BODEGAS_OFICIALES,
     "san14mej@gmail.com": ["01"],
     "bodegagye2026@gmail.com": ["03", "3V"],
@@ -439,7 +531,7 @@ def construir_dataframe_abcxyz(skus_lista, desc_map, mapa_abcxyz, ya_aud):
             "ABCXYZ": dt_s.get("ABCXYZ", "CZ"),
             "ABC": dt_s.get("ABC", "C"),
             "XYZ": dt_s.get("XYZ", "Z"),
-            "Estado_Conteo": "AUDITADO" if sv in ya_aud else "PENDIENTE",
+            "Estado_Conteo": "AUDITADO" if (sv in ya_aud or norm_mayus_limpio(sv) in {norm_mayus_limpio(x) for x in ya_aud}) else "PENDIENTE",
             "Saldo_Bod": dt_s.get("Saldo_Bod", 0.0),
             "Costo_Unit": dt_s.get("Costo_Unit", 0.0),
             "Facturacion_Ref": dt_s.get("Facturacion_Ref", 0.0),
@@ -909,6 +1001,40 @@ def leer_gs():
                             out.append(d)
     except Exception as e:
         log_err(f"GS leer: {e}", origen="GS_GET")
+    if not out:
+        try:
+            _u_gs = str(st.session_state.get("fuente_gs_url", "") or "")
+            _sid = _u_gs.split("/d/", 1)[1].split("/", 1)[0] if "/d/" in _u_gs else "18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M"
+            _alias_gs = {
+                "ID_Tx": ["ID_TX", "ID_TXATI"],
+                "Motivo": ["MOTIVO", "MOTIVO DE REVERSO"],
+                "LINEA DE INVENTARIO": ["LINEA DE INVENTARIO", "LÍNEA DE INVENTARIO"],
+                "COSTO DIF": ["COSTO DIF", "COSTO DIF."],
+                "QSA_Teorico": ["QSA_TEORICO", "Q(SA) TEÓRICO", "Q(SA) TEORICO"],
+            }
+            for _sh in ["Data Fons Consolidado - Toma Fisica", "Registros", "TomaFisica", "Toma_Fisica", "Reporte", "Datos", "Consolidado"]:
+                _sh_q = urllib.parse.quote(_sh)
+                _rg = requests.get(f"https://docs.google.com/spreadsheets/d/{_sid}/gviz/tq?tqx=out:csv&sheet={_sh_q}", headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=10, allow_redirects=True)
+                _tg = (_rg.text or "").strip()
+                if _rg.status_code == 200 and _tg and not _tg.startswith("<"):
+                    _rows_g = [rw for rw in csv.reader(io.StringIO(_tg)) if any(str(c or "").strip() for c in rw)]
+                    if len(_rows_g) >= 2:
+                        _hdr = [norm_mayus_limpio(c) for c in _rows_g[0]]
+                        if "COD_SKU" not in _hdr and "ID_TXATI" not in _hdr and "ID_TX" not in _hdr:
+                            continue
+                        for _rw in _rows_g[1:]:
+                            _d = {c: "" for c in COLS_REP}
+                            for _c in COLS_REP:
+                                _cands = _alias_gs.get(_c, [_c.upper()])
+                                _idx_h = next((_hdr.index(al) for al in _cands if al in _hdr), -1)
+                                if 0 <= _idx_h < len(_rw):
+                                    _d[_c] = _rw[_idx_h]
+                            if norm_mayus_limpio(_d.get("ID_Tx", "")) or norm_mayus_limpio(_d.get("COD_SKU", "")):
+                                out.append(_d)
+                    if out:
+                        break
+        except Exception as _eg:
+            log_err(f"GS sheet leer: {_eg}", origen="GS_SHEET")
     if True:
         try:
             import re, zipfile, xml.etree.ElementTree as ET
@@ -1035,7 +1161,7 @@ def _clave_dedup(r):
     )
 
 
-def datos_combinados(incluir_gs=False):
+def datos_combinados(incluir_gs=True):
     loc = cargar_json()
     res, vistos = [], set()
     for r in loc:
@@ -1752,7 +1878,7 @@ def _parsear_filas_a_maestro_y_nac(filas):
                     bods_vistas.add(nb)
                 if "TOTAL" in h and "DISPONIBLE" in h and IDX_TOTAL_NAC < len(fila_nac) and vs_cell != "":
                     fila_nac[IDX_TOTAL_NAC] = row[i]
-                if "COSTO" in h and ("UNIT" in h or h == "COSTO" or "W" == h) and vs_cell != "":
+                if ("UNIT" in h or h in ["COSTO", "W", "P_UNIT", "P.U."]) and "TOTAL" not in h and vs_cell != "":
                     fila_nac[IDX_COL_W] = row[i]
                 if (h in ["V", "MOV", "HAB", "MUESTREO"] or "RENFACT" in h) and vs_cell != "":
                     fila_nac[IDX_COL_V] = row[i]
@@ -1774,10 +1900,64 @@ def _parsear_filas_a_maestro_y_nac(filas):
 
 
 @st.cache_data(ttl=120, show_spinner=False)
+def _normalizar_sku_clave(v):
+    txt = str(v or "").strip().upper()
+    if txt.endswith(".0"):
+        txt = txt[:-2]
+    return txt.lstrip("0") or txt
+
+
+def cargar_sku_maestro_lineas(url_gs=""):
+    mapa_lineas = {}
+    u = str(url_gs or "").strip()
+    base_id = "18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M"
+    if "docs.google.com/spreadsheets/d/" in u:
+        base_id = u.split("/d/", 1)[1].split("/", 1)[0]
+    url_maestro = f"https://docs.google.com/spreadsheets/d/{base_id}/gviz/tq?tqx=out:csv&sheet=SKU_Maestro"
+    try:
+        r = requests.get(url_maestro, headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=15, allow_redirects=True)
+        if r.status_code == 200:
+            reader = csv.reader(io.StringIO(r.text or ""))
+            filas = [row for row in reader if any(str(c or "").strip() for c in row)]
+            if len(filas) >= 2:
+                enc = [norm_mayus_limpio(c) for c in filas[0]]
+                idx_linea = next(
+                    (i for i, h in enumerate(enc) if any(k in h for k in ["LINEA DE INVENTARIO", "LÍNEA DE INVENTARIO", "LINEA", "CATEGORIA", "CATEGORÍA", "FAMILIA", "GRUPO"])),
+                    1,
+                )
+                for row in filas[1:]:
+                    if not row:
+                        continue
+                    sku_raw = str(row[0] or "").strip()
+                    if not sku_raw:
+                        continue
+                    linea_val = norm_mayus_limpio(row[idx_linea]) if idx_linea < len(row) else ""
+                    if not linea_val or linea_val in {"SIN MOV", "SIN_MOV", "NONE", "NAN", "0"}:
+                        continue
+                    for k in {sku_raw.upper(), _normalizar_sku_clave(sku_raw)}:
+                        if k:
+                            mapa_lineas.setdefault(k, linea_val)
+    except Exception as e:
+        log_err(f"SKU_Maestro lineas: {e}", origen="SKU_MAESTRO")
+    return mapa_lineas
+
+
+def resolver_linea_inventario(val_actual, cod_sku, mapa_lineas=None):
+    limpio = norm_mayus_limpio(val_actual)
+    if limpio and limpio not in {"SIN MOV", "SIN_MOV", "NONE", "NAN", "0"}:
+        return limpio
+    if mapa_lineas:
+        for k in {str(cod_sku or "").strip().upper(), _normalizar_sku_clave(cod_sku)}:
+            if k and mapa_lineas.get(k):
+                return mapa_lineas[k]
+    return limpio or "SIN MOV"
+
+
 def cargar_fuente_gs_externa(url_gs):
     u = str(url_gs or "").strip()
-    if not u:
-        u = "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/gviz/tq?tqx=out:csv&sheet=NAC_Maestro"
+    if not u or "/export?format=csv" in u:
+        _bid = u.split("/d/", 1)[1].split("/", 1)[0] if "/d/" in u else "18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M"
+        u = f"https://docs.google.com/spreadsheets/d/{_bid}/gviz/tq?tqx=out:csv&sheet=NAC_Maestro"
     elif "docs.google.com/spreadsheets/d/" in u and "sheet=" not in u and "gid=" not in u:
         base_id = u.split("/d/", 1)[1].split("/", 1)[0]
         u = f"https://docs.google.com/spreadsheets/d/{base_id}/gviz/tq?tqx=out:csv&sheet=NAC_Maestro"
@@ -1869,7 +2049,18 @@ def limpiar_controles_bodega():
 
 
 with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
-    usuario = st.text_input("Correo Usuario / Custodio:", value="alexpajaritoruiz@icloud.com", key="usr_in").strip().lower()
+    _qp = getattr(st, "query_params", {})
+    _q_cust = str(_qp.get("cust", "") or "").strip().lower()
+    if _q_cust and "@" in _q_cust and not st.session_state.get("usr_in"):
+        st.session_state["usr_in"] = _q_cust
+    _def_usr = st.session_state.get("usr_in") or (_q_cust if "@" in _q_cust else "tucorreo@dominio.com")
+    usuario = st.text_input("Correo Usuario / Custodio:", value=_def_usr, key="usr_in").strip().lower()
+    if usuario and "@" in usuario and usuario != "tucorreo@dominio.com":
+        try:
+            if hasattr(st, "query_params"):
+                st.query_params["cust"] = usuario
+        except Exception:
+            pass
     st.session_state["usr_act"] = usuario
     es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
     bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
@@ -1934,9 +2125,9 @@ if es_admin:
             )
     st.sidebar.markdown("---")
 
-incluir_gs_rep = False
-origen_label = "Local"
-df_base_rep = prep_df(datos_combinados(incluir_gs=False))
+incluir_gs_rep = True
+origen_label = "Local + GS"
+df_base_rep = prep_df(datos_combinados(incluir_gs=True))
 muestreo_rep = "Muestreo" in tipo_proc
 f_per = periodo_act
 f_bod = bod_norm
@@ -1989,7 +2180,7 @@ if es_admin:
             st.session_state["flt_ciu"] = ciudad_def if ciudad_def in ciudades_disp else "TODAS"
         f_ciu = st.selectbox("Ciudad:", ciudades_disp, key="flt_ciu")
 
-        custodios_disp = ["TODOS"] + sorted([c for c in df_base_rep["Correo_Usuario"].unique() if c]) if not df_base_rep.empty else ["TODOS"]
+        custodios_disp = ["TODOS"] + sorted([c for c in df_base_rep["Correo_Usuario"].unique() if c and str(c).strip().lower() != "alexpajaritoruiz@icloud.com"]) if not df_base_rep.empty else ["TODOS"]
         if "flt_cus" not in st.session_state or st.session_state["flt_cus"] not in custodios_disp:
             st.session_state["flt_cus"] = "TODOS"
         f_cus = st.selectbox("Custodio:", custodios_disp, key="flt_cus")
@@ -2094,6 +2285,8 @@ dm_up, nac_up_alt = _cargar_archivo_flexible(up_piv, es_nac=False)
 dm_loc = cargar_pivot(pivot_path, None)
 nac_loc = cargar_nac(nac_path, None)
 
+_lineas_maestro_gs = cargar_sku_maestro_lineas(st.session_state.get("fuente_gs_url", ""))
+st.session_state["_mapa_linea_sku_maestro"] = _lineas_maestro_gs
 dict_maestro = dict(dm_loc)
 for k_s, v_d in dm_gs.items():
     dict_maestro.setdefault(k_s, {}).update(v_d)
@@ -2151,12 +2344,25 @@ if es_admin:
 else:
     titulos_tabs = [
         "Operación y Captura de Campo",
+        "Revisión de Ingresos y Cuadre",
         f"Etiquetas A4 (~5,8×2,5 cm) [{len(st.session_state['cola_etiquetas'])}]",
     ]
     tabs_obj = st.tabs(titulos_tabs)
-    tab_op, tab_etq = tabs_obj[0], tabs_obj[1]
+    tab_op, tab_rev_cus, tab_etq = tabs_obj[0], tabs_obj[1], tabs_obj[2]
     tab_dash = None
     tab_exp = None
+
+if not es_admin and tab_rev_cus is not None:
+    with tab_rev_cus:
+        st.subheader("Revisión de Conteos Ingresados y Cuadre con Saldo Teórico")
+        _df_c = df_base_rep.copy() if not df_base_rep.empty else pd.DataFrame()
+        if not _df_c.empty:
+            if "Bodega" in _df_c.columns:
+                _df_c = _df_c[_df_c["Bodega"].apply(norm_bod) == bod_norm]
+            _cols_show = [c for c in ["Periodo", "ID_Tx", "ID_TxATI", "Bodega", "Ubicacion", "COD_SKU", "DESCRIPCIÓN", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Correo_Usuario"] if c in _df_c.columns]
+            st.dataframe(_df_c[_cols_show] if _cols_show else _df_c, use_container_width=True, hide_index=True)
+        else:
+            st.info("No hay registros cargados para revisar en esta bodega.")
 
 with tab_op:
     st.markdown('<div class="card-box notranslate" translate="no">', unsafe_allow_html=True)
@@ -2176,10 +2382,12 @@ with tab_op:
 
     idx_b = resolver_col_bodega(nac_rows, bod_norm)
     muestreo = "Muestreo" in tipo_proc
+    _ym = periodo_act[:7] if len(periodo_act) >= 7 else periodo_act
+    _b_cmp = bod_norm.lstrip("0")
     ya_aud = {
         norm_mayus_limpio(r.get("COD_SKU", ""))
         for r in regs_respaldo_all
-        if str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and es_computable_en_consolidado(r)
+        if (str(r.get("Periodo", "")).strip() == periodo_act or (_ym and str(r.get("Periodo", "")).strip().startswith(_ym))) and norm_bod(r.get("Bodega", "")).lstrip("0") == _b_cmp and es_computable_en_consolidado(r) and norm_est(r.get("ESTADO", "")) in {"CUADRADO (OK)", "SOBRANTE", "FALTANTE"}
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
@@ -2228,12 +2436,26 @@ with tab_op:
         skus_unicos = skus_lote_pool[ini_idx:fin_idx]
         rango_txt = f"Lote #{int(lote_sel)}/{total_lotes_seg} ({min(ini_idx + 1, len(skus_lote_pool)) if skus_lote_pool else 0}-{min(fin_idx, len(skus_lote_pool))} de {len(skus_lote_pool)})"
 
-    if f_btn_col.button("Siguiente lote →", use_container_width=True, key=f"btn_sig_lote_{bod_norm}_{cap_v}"):
-        st.session_state["lote_dia_idx"] = (int(lote_sel) % total_lotes_seg) + 1
+    _b1, _b2 = f_btn_col.columns(2)
+    if _b1.button("Siguiente →", use_container_width=True, key=f"btn_sig_lote_{bod_norm}_{cap_v}"):
+        _nxt_l = (int(lote_sel) % total_lotes_seg) + 1
+        st.session_state["lote_dia_idx"] = _nxt_l
+        st.session_state["lote_idx_in"] = _nxt_l
+        st.session_state["sku_pend_scan"] = ""
+        st.session_state["scan_confirmado_cant"] = False
+        st.rerun()
+    if _b2.button("Nuevo lote", use_container_width=True, key=f"btn_nuevo_lote_{bod_norm}_{cap_v}"):
+        _nuevo_l = 1 if int(lote_sel) >= total_lotes_seg else int(lote_sel) + 1
+        st.session_state["lote_dia_idx"] = _nuevo_l
+        st.session_state["lote_idx_in"] = _nuevo_l
+        st.session_state["cap_v"] = int(st.session_state.get("cap_v", 0)) + 1
+        st.session_state["sku_pend_scan"] = ""
+        st.session_state["scan_confirmado_cant"] = False
         st.rerun()
 
     tot_teo_bod = len(skus_unicos)
-    aud_bod_cnt = len([s for s in skus_unicos if s in ya_aud])
+    ya_aud_n = {norm_mayus_limpio(x) for x in ya_aud if norm_mayus_limpio(x)}
+    aud_bod_cnt = len([s for s in skus_unicos if norm_mayus_limpio(s) in ya_aud_n])
     pend_bod_cnt = max(tot_teo_bod - aud_bod_cnt, 0)
     st.caption(
         f"Guía SKU Bodega `{bod_norm}` ({rango_txt}) -> SKUs Lote: **{tot_teo_bod}** | "
@@ -2241,7 +2463,7 @@ with tab_op:
     )
 
     opts = ["-- SELECCIONE O ESCANEE SKU --"] + [
-        f"{s} [{mapa_abcxyz.get(s, {}).get('ABCXYZ', 'CZ')}] | {'[AUDITADO]' if s in ya_aud else '[PENDIENTE]'} {desc_map.get(s, '')}"
+        f"{s} [{mapa_abcxyz.get(s, {}).get('ABCXYZ', 'CZ')}] | {'[AUDITADO]' if norm_mayus_limpio(s) in ya_aud_n else '[PENDIENTE]'} {desc_map.get(s, '')}"
         for s in skus_unicos
     ]
     sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
@@ -2277,6 +2499,22 @@ with tab_op:
                   el.querySelectorAll("span, div").forEach(ch => {
                     ch.style.fontWeight = "900";
                   });
+                }
+              });
+              const cells = doc.querySelectorAll("table td");
+              cells.forEach(td => {
+                const t = (td.textContent || "").trim();
+                if (t === "AUDITADO" || t.includes("[AUDITADO]")) {
+                  const tr = td.parentElement;
+                  if (tr && tr.tagName === "TR") {
+                    tr.style.fontWeight = "800";
+                    tr.querySelectorAll("td").forEach(c => { c.style.fontWeight = "800"; });
+                  }
+                  td.style.fontWeight = "900";
+                  td.style.color = "#065F46";
+                } else if (t === "PENDIENTE" || t.includes("[PENDIENTE]")) {
+                  td.style.fontWeight = "600";
+                  td.style.color = "#92400E";
                 }
               });
             } catch (e) {}
@@ -2350,7 +2588,7 @@ with tab_op:
         motivo = norm_mayus_limpio(r_m1.text_input("Motivo Reverso (Col K obligatorio si Q < 0):", key=f"mot_{bod_norm}_{cap_v}"))
         if not es_admin:
             pin_ingresado = r_m2.text_input("PIN Autorización (4 dígitos):", max_chars=4, key=f"pin_{bod_norm}_{cap_v}").strip()
-            pin_valido_cust = bool(pin_ingresado) and (normalizar_pin_4d(pin_ingresado, defecto="") == pin_autorizacion_act and len(pin_ingresado) == 4)
+            pin_valido_cust = bool(pin_ingresado) and pin_ingresado.isdigit() and len(pin_ingresado) == 4 and (normalizar_pin_4d(pin_ingresado, defecto="") == pin_autorizacion_act)
             if pin_ingresado and not pin_valido_cust:
                 st.warning("PIN de autorización incorrecto: el reverso quedará **PENDIENTE_APROBACION** para revisión del admin.")
             elif pin_valido_cust:
@@ -2548,8 +2786,14 @@ with tab_op:
                         st_teo_r = num_es(row[idx_b], max_abs=1e12) if (idx_b < len(row) and sku_habilitado_movimiento(row, muestreo=muestreo)) else 0.0
                         c_unit_r = obtener_costo_nac_col_w(row)
                         break
-            if not encontrado_nac_r and (bod_norm, cod_sku) in teo_bod_sku_hist:
-                st_teo_r = float(teo_bod_sku_hist[(bod_norm, cod_sku)])
+            if (not encontrado_nac_r or st_teo_r == 0.0) and (bod_norm, cod_sku) in teo_bod_sku_hist:
+                _hist_v = float(teo_bod_sku_hist[(bod_norm, cod_sku)])
+                if _hist_v != 0.0 or not encontrado_nac_r:
+                    st_teo_r = _hist_v
+            if st_teo_r == 0.0:
+                _art_teo = num_es(art.get("QSA_Teorico", art.get("Q(SA) TEÓRICO", art.get("Q(SA) TEORICO", 0))), max_abs=1e12)
+                if _art_teo != 0.0:
+                    st_teo_r = _art_teo
             if c_unit_r <= 0:
                 c_unit_r = limpiar_costo_unit(art.get("COSTO UNITARIO", 0))
             if c_unit_r <= 0:
@@ -2566,8 +2810,18 @@ with tab_op:
                 and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku
                 and es_computable_en_consolidado(r)
             )
-            now = datetime.now()
-            tx_id_nuevo = f"TX-{now.strftime('%Y%m%d%H%M%S')}"
+            now = ahora_ec()
+            _seq_tx = int(st.session_state.get("_seq_tx_cnt", 0)) + 1
+            st.session_state["_seq_tx_cnt"] = _seq_tx
+            tx_id_nuevo = f"TX-{now.strftime('%Y%m%d%H%M%S')}-{now.microsecond // 1000:03d}-{_seq_tx % 100:02d}"
+            _firma_envio = f"{periodo_act}|{bod_norm}|{cod_sku}|{q_reg}|{motivo.strip()}"
+            _prev_firma = st.session_state.get("_ultima_firma_tx")
+            _prev_ts = float(st.session_state.get("_ultimo_ts_tx", 0.0))
+            if _prev_firma == _firma_envio and (now.timestamp() - _prev_ts) < 2.0:
+                st.warning("Envío duplicado bloqueado (menos de 2 segundos para el mismo SKU y cantidad).")
+                st.stop()
+            st.session_state["_ultima_firma_tx"] = _firma_envio
+            st.session_state["_ultimo_ts_tx"] = now.timestamp()
             motivo_final = motivo
             if q_reg < 0:
                 if es_admin:
@@ -2586,7 +2840,11 @@ with tab_op:
             )
             desc_r = flex_r("DESCRIPCIÓN", "DESCRIPCION", "DESC")
             prov_r = norm_mayus_limpio(flex_r("PROVEEDOR", "COD_PROV", "PROV"))
-            linea_r = norm_mayus_limpio(flex_r("LÍNEA DE INVENTARIO", "LINEA DE INVENTARIO", "LINEA", "INVENTARIO"))
+            linea_r = resolver_linea_inventario(
+                flex_r("LÍNEA DE INVENTARIO", "LINEA DE INVENTARIO", "LINEA", "INVENTARIO"),
+                cod_sku,
+                st.session_state.get("_mapa_linea_sku_maestro", {}),
+            )
             alt_r = norm_mayus_limpio(flex_r("ALTERNO", "ALT"))
             und_r = norm_mayus_limpio(flex_r("UNIDAD", "UND"))
             abc_r = mapa_abcxyz.get(cod_sku, {}).get("ABCXYZ", "CZ")
