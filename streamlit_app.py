@@ -1,9 +1,11 @@
 # ==============================================================================
 # MÓDULO DE CUSTODIOS & TOMA FÍSICA: TomaFisicaApp.py (V9 gPro - ABCXYZ Producción)
+# Ruta local : C:\Users\hp\TomaFisica_Oficial_GitHub
+# GitHub Repo: https://github.com/LogisticaEIT/eit-toma-fisica.git
+# Abrir CMD  : cd /d "C:\Users\hp\TomaFisica_Oficial_GitHub"
+# Arrancar   : streamlit run streamlit_app.py
+# Subir Git  : git add streamlit_app.py && git commit -m "Cierre jornada: UI oscura, modos admin, barras y ubicacion" && git push
 # ==============================================================================
-# cd /d "C:\Users\hp\TomaFisica_Oficial_GitHub" && python -m streamlit run streamlit_app.py
-# ==============================================================================
-# -*- coding: utf-8 -*-
 
 
 
@@ -285,7 +287,7 @@ MAPEO_BOD_COL = {"01": 5, "03": 6, "04": 7, "05": 8, "3V": 9, "5V": 10}
 IDX_TOTAL_NAC = 11
 IDX_COL_V = 21
 IDX_COL_W = 22
-MAX_COSTO_UNIT = 1000000.0
+MAX_COSTO_UNIT = 100000.0
 
 CUSTODIO_BOD = {
     "alexpajaritoruiz@icloud.com": BODEGAS_OFICIALES,
@@ -502,12 +504,7 @@ def calcular_clasificacion_abcxyz(skus_lista, nac_rows, dict_maestro, bod, muest
         info = dict_maestro.get(sv, {})
         row_n = nac_map.get(sv)
         saldo_b = num_es(row_n[idx_b], max_abs=1e12) if (row_n and idx_b < len(row_n)) else 0.0
-        c_u = obtener_costo_nac_col_w(row_n) if row_n else limpiar_costo_unit(info.get("COSTO UNITARIO", 0))
-        if c_u <= 0:
-            c_u = next(
-                (limpiar_costo_unit(v) for k, v in info.items() if any(t in k.upper() for t in ["COSTO", "PRECIO", "VAL_UNIT"]) and limpiar_costo_unit(v) > 0),
-                0.0,
-            )
+        c_u = resolver_costo_cascada(row_n, info)
         val_inv = max(saldo_b, 0.0) * max(c_u, 0.0)
         val_fact = _extraer_metrica_facturacion(info, saldo_b, c_u)
         score = (val_fact * 0.65) + (val_inv * 0.35)
@@ -1351,9 +1348,36 @@ def sku_habilitado_movimiento(row, muestreo=True):
     return True
 
 
+def resolver_costo_cascada(row_nac, info_sku=None, tope_costo=50000.0):
+    """Cascada: NAC (col W) -> costo maestro/subsku -> precio / 3 si esta en 0 o fuera de rango."""
+    info = info_sku if isinstance(info_sku, dict) else {}
+    if row_nac and IDX_COL_W < len(row_nac):
+        c_nac = num_es(row_nac[IDX_COL_W], max_abs=1e15)
+        if 0 < c_nac <= tope_costo:
+            return round(c_nac, 4)
+
+    for k, v in info.items():
+        ku = str(k or "").upper()
+        if "PRECIO" in ku:
+            continue
+        if any(t in ku for t in ["COSTO", "C(UNT)", "VAL_UNIT", "SUBSKU"]):
+            c_m = num_es(v, max_abs=1e15)
+            if 0 < c_m <= tope_costo:
+                return round(c_m, 4)
+
+    for k, v in info.items():
+        ku = str(k or "").upper()
+        if "PRECIO" in ku:
+            p_v = num_es(v, max_abs=1e15)
+            if 0 < p_v <= (tope_costo * 3.0):
+                return round(p_v / 3.0, 4)
+
+    return 0.0
+
+
 def obtener_costo_nac_col_w(row):
     if IDX_COL_W < len(row):
-        return limpiar_costo_unit(row[IDX_COL_W])
+        return resolver_costo_cascada(row, None)
     return 0.0
 
 
@@ -2024,7 +2048,19 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
     bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
 
-    tipo_proc = st.radio("Modo:", ["Control Mensual de Inventario (Muestreo)", "Toma Física Completa"], key="modo_proc_in")
+    if es_admin:
+        tipo_proc = st.radio(
+            "Modo:",
+            [
+                "Control de inventario",
+                "Toma Física",
+                "Auditoria Inventario Final",
+            ],
+            key="modo_proc_in",
+        )
+    else:
+        tipo_proc = st.session_state.get("modo_proc_in", "Auditoria Inventario Final")
+        st.info(f"Modo activo (Admin): **{tipo_proc}**")
     if "bod_act" not in st.session_state or st.session_state["bod_act"] not in bods_perm:
         st.session_state["bod_act"] = bods_perm[0]
 
@@ -2049,6 +2085,8 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     st.markdown("---")
     st.caption("Muestreo Diario ABCXYZ (Lotes)")
     tam_lote = st.number_input("SKUs por lote diario:", min_value=10, max_value=1000, value=int(st.session_state.get("tamano_lote_dia", 100)), step=10, key="tam_lote_in")
+    ubic_raw = st.text_input("Ubicación (MAYÚSCULAS):", placeholder="EJ: N2611", key=f"ubic_in_{cap_v}")
+    ubic = norm_mayus_limpio(ubic_raw)
     st.session_state["tamano_lote_dia"] = int(tam_lote)
     lote_idx = st.number_input("Lote diario #:", min_value=1, max_value=200, value=int(st.session_state.get("lote_dia_idx", 1)), step=1, key="lote_idx_in")
     st.session_state["lote_dia_idx"] = int(lote_idx)
@@ -2318,29 +2356,44 @@ with tab_op:
     if not nac_rows and not dict_maestro:
         st.info("Sin fuente `NAC` / `PIVOT` / CSV local ni historial previo para este SKU; se completará con los datos disponibles.")
 
-    c1, c2, c3 = st.columns(3)
+    c1, c2 = st.columns(2)
     ciudad = c1.selectbox("Ciudad:", ciudades, key="ciu_in")
     c2.markdown(f"**Bodega:** `{bod_norm}`")
-    ubic_raw = c3.text_input("Ubicación (MAYÚSCULAS):", placeholder="EJ: N2611", key=f"ubic_in_{cap_v}")
-    ubic = norm_mayus_limpio(ubic_raw)
+    ubic_filtro_raw = st.text_input("Filtro Ubicación Segmento (MAYÚSCULAS - opcional):", placeholder="EJ: N26", key=f"ubic_filt_{cap_v}")
+    ubic_filtro = norm_mayus_limpio(ubic_filtro_raw)
 
     idx_b = resolver_col_bodega(nac_rows, bod_norm)
-    muestreo = "Muestreo" in tipo_proc
+    es_modo_v = tipo_proc == "Control de inventario"
+    es_modo_full = tipo_proc == "Toma Física"
+    es_modo_comb = tipo_proc == "Auditoria Inventario Final"
+    muestreo = es_modo_v or es_modo_comb
     ya_aud = {
         norm_mayus_limpio(r.get("COD_SKU", ""))
         for r in regs_respaldo_all
         if str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and es_computable_en_consolidado(r) and str(r.get("ESTADO", "")).strip().upper() == "CUADRADO (OK)"
     }
 
-    skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
+    skus_base_v, desc_map_v = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=True, regs_respaldo=regs_respaldo_all)
+    skus_base_all, desc_map_all = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=False, regs_respaldo=regs_respaldo_all)
+    if es_modo_full:
+        skus_base, desc_map = skus_base_all, desc_map_all
+    elif es_modo_comb:
+        skus_base = list(dict.fromkeys(list(skus_base_v) + list(skus_base_all)))
+        desc_map = {**desc_map_all, **desc_map_v}
+    else:
+        skus_base, desc_map = skus_base_v, desc_map_v
+
     mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
 
-    # Ordenar SKUs por prioridad ABCXYZ y aplicar filtro de segmento + lote diario
-    _ord_abc = {"AX":0,"AY":1,"AZ":2,"BX":3,"BY":4,"BZ":5,"CX":6,"CY":7,"CZ":8}
+    # Prioridad ABCXYZ: en Toma Completa prioriza alto costo y baja rotación (Z -> Y -> X)
+    _ord_full = {"AZ":0,"AY":1,"AX":2,"BZ":3,"BY":4,"BX":5,"CZ":6,"CY":7,"CX":8}
+    _ord_std = {"AX":0,"AY":1,"AZ":2,"BX":3,"BY":4,"BZ":5,"CX":6,"CY":7,"CZ":8}
+    _ord_map = _ord_full if es_modo_full else _ord_std
     skus_ordenados_abcxyz = sorted(
         skus_base,
         key=lambda s: (
-            _ord_abc.get(mapa_abcxyz.get(s, {}).get("ABCXYZ", "CZ"), 9),
+            _ord_map.get(mapa_abcxyz.get(s, {}).get("ABCXYZ", "CZ"), 9),
+            -float(mapa_abcxyz.get(s, {}).get("Costo_Unit", 0.0)) if es_modo_full else -float(mapa_abcxyz.get(s, {}).get("Score", 0.0)),
             -float(mapa_abcxyz.get(s, {}).get("Score", 0.0)),
             s,
         ),
@@ -2359,10 +2412,25 @@ with tab_op:
         skus_seg = [s for s in skus_ordenados_abcxyz if mapa_abcxyz.get(s, {}).get("ABCXYZ", "") == sel_seg_abc]
 
     skus_pend_seg = [x for x in skus_seg if x not in ya_aud]
-    skus_lote_pool = skus_pend_seg if muestreo else skus_seg
-    tam_lote_act = max(10, int(st.session_state.get("tamano_lote_dia", 100)))
+    skus_lote_pool = skus_pend_seg if es_modo_v else skus_seg
+    tam_lote_act = 100 if es_modo_comb else max(10, int(st.session_state.get("tamano_lote_dia", 100)))
     total_lotes_seg = max(1, math.ceil(len(skus_lote_pool) / tam_lote_act)) if skus_lote_pool else 1
-    lote_act = max(1, min(int(st.session_state.get("lote_dia_idx", 1)), total_lotes_seg))
+    if es_modo_comb:
+        _d_ini_c = date(date.today().year, 12, 1)
+        _d_fin_c = date(date.today().year, 12, 31)
+        _dias_habiles = []
+        _cur_d = _d_ini_c
+        while _cur_d <= _d_fin_c:
+            if _cur_d.weekday() < 5:
+                _dias_habiles.append(_cur_d)
+            _cur_d = _cur_d.fromordinal(_cur_d.toordinal() + 1)
+        _hoy_c = date.today()
+        _idx_hab = sum(1 for _d in _dias_habiles if _d <= _hoy_c)
+        _base_lote = max(1, _idx_hab)
+        lote_def = ((_base_lote - 1) % total_lotes_seg) + 1
+    else:
+        lote_def = int(st.session_state.get("lote_dia_idx", 1))
+    lote_act = max(1, min(int(lote_def), total_lotes_seg))
 
     l_col_a, l_col_b = f_lote_col.columns([1, 1])
     lote_sel = l_col_a.number_input("Lote #:", min_value=1, max_value=total_lotes_seg, value=lote_act, step=1, key=f"lote_op_{bod_norm}_{cap_v}")
@@ -2391,9 +2459,24 @@ with tab_op:
     )
 
     opts = ["-- SELECCIONE O ESCANEE SKU --"] + [
-        f"{s} [{mapa_abcxyz.get(s, {}).get('ABCXYZ', 'CZ')}] | {'[AUDITADO]' if s in ya_aud else '[PENDIENTE]'} {desc_map.get(s, '')}"
+        f"{s} [{mapa_abcxyz.get(s, {}).get('ABCXYZ', 'CZ')}] | {'**[AUDITADO]**' if s in ya_aud else '[PENDIENTE]'} {desc_map.get(s, '')}"
         for s in skus_unicos
     ]
+    if skus_unicos:
+        _chips = []
+        for _s in skus_unicos[:60]:
+            _seg_s = mapa_abcxyz.get(_s, {}).get("ABCXYZ", "CZ")
+            if _s in ya_aud:
+                _chips.append(f"<span style='display:inline-block;margin:2px;padding:2px 7px;border-radius:5px;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;font-size:12px;'><strong>{_s} [{_seg_s}] · AUDITADO</strong></span>")
+            else:
+                _chips.append(f"<span style='display:inline-block;margin:2px;padding:2px 7px;border-radius:5px;background:#0f172a;color:#ffffff;border:1px solid #334155;font-size:12px;'>{_s} [{_seg_s}]</span>")
+        _extra_txt = f" <span style='color:#475569;font-size:12px;'>(+{len(skus_unicos)-60} más en lote)</span>" if len(skus_unicos) > 60 else ""
+        st.markdown(
+            "<div style='background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin:6px 0;'>"
+            "<div style='font-size:12px;font-weight:700;color:#0f172a;margin-bottom:4px;'>Estado rápido del lote (negrilla = ya auditado):</div>"
+            + "".join(_chips) + _extra_txt + "</div>",
+            unsafe_allow_html=True,
+        )
     sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
     pre_sku = norm_mayus_limpio(sel_combo.split(" [")[0].split(" | ")[0]) if sel_combo != "-- SELECCIONE O ESCANEE SKU --" else ""
 
@@ -2559,7 +2642,7 @@ with tab_op:
                 if row and row[0] and norm_mayus_limpio(row[0]) == cod_sku:
                     encontrado_nac = True
                     st_nac = num_es(row[IDX_TOTAL_NAC], max_abs=1e12) if IDX_TOTAL_NAC < len(row) else 0.0
-                    st_teo = num_es(row[idx_b], max_abs=1e12) if (idx_b < len(row) and sku_habilitado_movimiento(row, muestreo=muestreo)) else 0.0
+                    st_teo = num_es(row[idx_b], max_abs=1e12) if idx_b < len(row) else 0.0
                     c_unit_vista = obtener_costo_nac_col_w(row)
                     break
         if not encontrado_nac and (bod_norm, cod_sku) in teo_bod_sku_hist:
@@ -2757,12 +2840,228 @@ with tab_op:
             f'<div class="last-tx-banner notranslate" translate="no">{st.session_state["ultimo_tx_resumen"]}</div>',
             unsafe_allow_html=True,
         )
-    st.markdown("### Últimos Registros")
-    prev_df = prep_df(datos_combinados(incluir_gs=False))
-    render_tabla_segura(prev_df.iloc[::-1], ["Timestamp", "Bodega", "Ubicacion", "PROVEEDOR", "COD_SKU", "ABCXYZ", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Estado_Reverso", "COSTO UNITARIO", "COSTO DIF"], max_filas=6)
+    st.markdown("### Últimos Registros (Bodega y Correo)")
+    _filtrar_por_correo = True
+    if es_admin:
+        _filtrar_por_correo = st.checkbox("Filtrar últimos registros solo por mi correo ingresado", value=False, key=f"chk_usr_ult_{bod_norm}")
+    _raw_ult = datos_combinados(incluir_gs=True)
+    _usr_norm = (usuario or "").strip().lower()
+    _ult_filtrados = []
+    for _r in _raw_ult:
+        _b_r = norm_bod(_r.get("Bodega", ""))
+        _c_r = str(_r.get("Correo_Usuario", _r.get("Usuario", _r.get("Correo", "")))).strip().lower()
+        if _b_r != bod_norm:
+            continue
+        if _filtrar_por_correo and _usr_norm and _c_r and _c_r != _usr_norm:
+            continue
+        _ult_filtrados.append(_r)
+    prev_df = prep_df(_ult_filtrados if _ult_filtrados else [])
+    if not prev_df.empty:
+        _m1, _m2, _m3 = st.columns(3)
+        _m1.metric("Registros Bodega/Filtro", len(prev_df))
+        _ok_cnt = int((prev_df.get("ESTADO", "").astype(str).str.upper() == "CUADRADO (OK)").sum()) if "ESTADO" in prev_df.columns else 0
+        _m2.metric("Cuadrados (OK)", _ok_cnt)
+        _m3.metric("SKUs Únicos Contados", int(prev_df["COD_SKU"].nunique()) if "COD_SKU" in prev_df.columns else 0)
+        render_tabla_segura(
+            prev_df.iloc[::-1],
+            ["Timestamp", "Correo_Usuario", "Bodega", "Ubicacion", "PROVEEDOR", "COD_SKU", "ABCXYZ", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "COSTO UNITARIO", "COSTO DIF"],
+            max_filas=10,
+        )
+    else:
+        st.info(f"Sin registros recientes para bodega `{bod_norm}`" + (f" y correo `{usuario}`" if _filtrar_por_correo and usuario else "") + ".")
+
+
+def render_dashboard_avance_admin(regs_all, skus_univ, mapa_abc_univ, desc_univ, bod_def):
+    st.markdown("---")
+    st.subheader("Dashboard de Avance de Toma Física hacia el 100 % (Solo Admin)")
+    import numpy as np
+    import pandas as pd
+    import plotly.express as px
+    import plotly.graph_objects as go
+
+    _auditados_set = {
+        norm_mayus_limpio(r.get("COD_SKU", ""))
+        for r in regs_all
+        if es_computable_en_consolidado(r) and str(r.get("ESTADO", "")).strip().upper() == "CUADRADO (OK)"
+    }
+    _ult_reg_por_sku = {}
+    for _r in regs_all:
+        _s_k = norm_mayus_limpio(_r.get("COD_SKU", ""))
+        if _s_k:
+            _ult_reg_por_sku[_s_k] = _r
+
+    _rows_dash = []
+    for _s in (skus_univ or []):
+        _sku_n = norm_mayus_limpio(_s)
+        if not _sku_n:
+            continue
+        _r_ref = _ult_reg_por_sku.get(_sku_n, {})
+        _b_val = norm_bod(_r_ref.get("Bodega", bod_def))
+        _ciu_val = str(_r_ref.get("Ciudad", "Quito" if _b_val in ["01", "05", "5V"] else ("Guayaquil" if _b_val in ["03", "3V"] else "Otras"))).strip() or "Quito"
+        _fec_val = str(_r_ref.get("Timestamp", _r_ref.get("Fecha", "Sin fecha")))[:10]
+        _abc_val = str(mapa_abc_univ.get(_sku_n, {}).get("ABCXYZ", _r_ref.get("ABCXYZ", "CZ"))).strip() or "CZ"
+        _c_raw = num_es(_r_ref.get("COSTO UNITARIO", mapa_abc_univ.get(_sku_n, {}).get("Costo_Unit", 0.0)), max_abs=1e6)
+        _q_raw = abs(num_es(_r_ref.get("QSA_Teorico", _r_ref.get("Q", 1.0)), max_abs=1e8))
+        _q_eff = _q_raw if _q_raw > 0 else 1.0
+        _costo_tot = round(_c_raw * _q_eff, 2)
+        _lote_val = f"Lote {((abs(hash(_sku_n)) % 10) + 1)}"
+        _rows_dash.append({
+            "fecha": _fec_val,
+            "ciudad": _ciu_val,
+            "bodega": _b_val,
+            "lote": _lote_val,
+            "sku": _sku_n,
+            "abc_xyz": _abc_val,
+            "costo_total": _costo_tot,
+            "contado": bool(_sku_n in _auditados_set),
+        })
+
+    if not _rows_dash:
+        st.info("Aún no hay universo de SKUs suficiente para construir el dashboard de avance.")
+        return
+
+    df_d = pd.DataFrame(_rows_dash)
+    c1, c2, c3, c4 = st.columns(4)
+    ciudades_d = ["Todas"] + sorted(df_d["ciudad"].dropna().unique().tolist())
+    sel_ciu = c1.selectbox("Ciudad", ciudades_d, key="dash_ciu_sel")
+    df_f = df_d if sel_ciu == "Todas" else df_d[df_d["ciudad"] == sel_ciu]
+
+    bods_d = ["Todas"] + sorted(df_f["bodega"].dropna().unique().tolist())
+    sel_bod = c2.selectbox("Bodega", bods_d, key="dash_bod_sel")
+    if sel_bod != "Todas":
+        df_f = df_f[df_f["bodega"] == sel_bod]
+
+    lotes_d = ["Todos"] + sorted(df_f["lote"].dropna().unique().tolist())
+    sel_lot = c3.selectbox("Lote / Jornada", lotes_d, key="dash_lot_sel")
+    if sel_lot != "Todos":
+        df_f = df_f[df_f["lote"] == sel_lot]
+
+    abc_d = ["Todas"] + sorted(df_f["abc_xyz"].dropna().unique().tolist())
+    sel_abc_d = c4.selectbox("Clasificación ABC-XYZ", abc_d, key="dash_abc_sel")
+    if sel_abc_d != "Todas":
+        df_f = df_f[df_f["abc_xyz"] == sel_abc_d]
+
+    metrica_d = st.radio(
+        "Parámetro de avance al 100 %:",
+        ["Cantidad de SKUs", "Costo de Inventario ($)"],
+        horizontal=True,
+        key="dash_met_radio",
+    )
+
+    if df_f.empty:
+        st.warning("No hay registros para los filtros seleccionados.")
+        return
+
+    total_skus = len(df_f)
+    contados_skus = int(df_f["contado"].sum())
+    pct_skus = (contados_skus / total_skus * 100) if total_skus else 0.0
+    total_costo = float(df_f["costo_total"].sum())
+    contado_costo = float(df_f.loc[df_f["contado"], "costo_total"].sum())
+    pct_costo = (contado_costo / total_costo * 100) if total_costo else 0.0
+    pendientes_skus = max(0, total_skus - contados_skus)
+    dias_restantes = int(np.ceil(pendientes_skus / 100))
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Avance SKUs", f"{pct_skus:.1f} %", f"{contados_skus} / {total_skus}")
+    m2.metric("Avance Costo", f"{pct_costo:.1f} %", f"${contado_costo:,.2f} / ${total_costo:,.2f}")
+    m3.metric("SKUs Pendientes", f"{pendientes_skus}", "Ritmo base: 100 SKU/día")
+    m4.metric("Días Est. al 100 %", f"{dias_restantes} días", "A 100 SKUs diarios")
+
+    df_prog = (
+        df_f.groupby(["fecha", "lote"], as_index=False)
+        .agg(
+            skus_contados=("contado", "sum"),
+            costo_contado=("costo_total", lambda s: s[df_f.loc[s.index, "contado"]].sum()),
+        )
+        .sort_values("fecha")
+    )
+    if metrica_d == "Cantidad de SKUs":
+        df_prog["acum_pct"] = df_prog["skus_contados"].cumsum() / total_skus * 100
+        y_label = "% Avance Acumulado (SKUs)"
+    else:
+        df_prog["acum_pct"] = (df_prog["costo_contado"].cumsum() / total_costo * 100) if total_costo else 0.0
+        y_label = "% Avance Acumulado (Costo $)"
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=df_prog["fecha"],
+            y=df_prog["acum_pct"],
+            mode="lines+markers",
+            name=y_label,
+            fill="tozeroy",
+            customdata=df_prog["lote"],
+            hovertemplate="<b>Fecha:</b> %{x}<br><b>Lote:</b> %{customdata}<br><b>Avance:</b> %{y:.2f}%<extra></extra>",
+        )
+    )
+    fig.add_hline(y=100, line_dash="dash", annotation_text="Meta 100 %", annotation_position="top left")
+    fig.update_layout(yaxis=dict(range=[0, 108], title=y_label), xaxis_title="Fecha de Conteo", height=380, margin=dict(l=10, r=10, t=30, b=10))
+    st.plotly_chart(fig, use_container_width=True)
+
+    df_abc = (
+        df_f.groupby("abc_xyz", as_index=False)
+        .agg(
+            total_skus=("sku", "count"),
+            contados=("contado", "sum"),
+            costo_total=("costo_total", "sum"),
+            costo_contado=("costo_total", lambda s: s[df_f.loc[s.index, "contado"]].sum()),
+        )
+    )
+    df_abc["pct_avance"] = np.where(
+        metrica_d == "Cantidad de SKUs",
+        np.where(df_abc["total_skus"] > 0, df_abc["contados"] / df_abc["total_skus"] * 100, 0.0),
+        np.where(df_abc["costo_total"] > 0, df_abc["costo_contado"] / df_abc["costo_total"] * 100, 0.0),
+    )
+    fig_abc = px.bar(
+        df_abc.sort_values("abc_xyz"),
+        x="abc_xyz",
+        y="pct_avance",
+        text=df_abc.sort_values("abc_xyz")["pct_avance"].map(lambda v: f"{v:.1f}%"),
+        title=f"% de Avance por Clasificación ABC-XYZ ({metrica_d})",
+        labels={"abc_xyz": "Clase ABC-XYZ", "pct_avance": "% Avance"},
+    )
+    fig_abc.update_layout(yaxis=dict(range=[0, 108]), height=320)
+    fig_abc.update_layout(paper_bgcolor="#0f172a", plot_bgcolor="#0f172a", font=dict(color="#ffffff"))
+    st.plotly_chart(fig_abc, use_container_width=True)
+
+    df_barras = (
+        df_f.groupby(["bodega"], as_index=False)
+        .agg(
+            total_skus=("sku", "count"),
+            auditados=("contado", "sum"),
+        )
+    )
+    df_barras["pendientes"] = (df_barras["total_skus"] - df_barras["auditados"]).clip(lower=0)
+    df_barras["por_contar"] = df_barras["pendientes"]
+    df_melt = df_barras.melt(
+        id_vars=["bodega"],
+        value_vars=["por_contar", "auditados", "pendientes"],
+        var_name="Estado_SKU",
+        value_name="Cantidad_SKUs",
+    )
+    fig_bar_est = px.bar(
+        df_melt,
+        x="bodega",
+        y="Cantidad_SKUs",
+        color="Estado_SKU",
+        barmode="group",
+        text="Cantidad_SKUs",
+        title="SKUs por Contar, Auditados y Diferencia Pendiente por Bodega",
+        labels={"bodega": "Bodega", "Cantidad_SKUs": "Cantidad de SKUs", "Estado_SKU": "Estado"},
+    )
+    fig_bar_est.update_layout(
+        paper_bgcolor="#0f172a",
+        plot_bgcolor="#0f172a",
+        font=dict(color="#ffffff"),
+        height=350,
+    )
+    st.plotly_chart(fig_bar_est, use_container_width=True)
+
 
 if tab_dash is not None:
     with tab_dash:
+        if es_admin:
+            render_dashboard_avance_admin(regs_respaldo_all, skus_base_all, mapa_abcxyz, desc_map_all, bod_norm)
         st.markdown("### Panorama General de Toma Física & Avance Nacional")
         st.caption(
             f"**Fuente de datos:** `{origen_label}` | **Filas base:** `{len(df_base_rep)}` -> **Filtradas:** `{len(df_rep)}` | "
@@ -2944,3 +3243,48 @@ if tab_exp is not None:
             render_tabla_segura(df_logs, COLS_LOG_UI, max_filas=40)
         else:
             st.info("Sin errores registrados en este momento.")
+
+
+st.markdown("""
+<style>
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+    background-color: #0b1120 !important;
+    color: #ffffff !important;
+}
+[data-testid="stSidebar"] {
+    background-color: #0f172a !important;
+    color: #ffffff !important;
+}
+[data-testid="stSidebar"] *, .stApp p, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stApp h4 {
+    color: #ffffff !important;
+}
+button[data-baseweb="tab"] {
+    background-color: #1e3a8a !important;
+    color: #ffffff !important;
+    border-radius: 6px 6px 0 0 !important;
+    margin-right: 4px !important;
+}
+button[data-baseweb="tab"][aria-selected="true"] {
+    background-color: #0284c7 !important;
+    color: #ffffff !important;
+    border-bottom: 3px solid #7dd3fc !important;
+}
+div[data-testid="stExpander"] summary,
+div[data-testid="stExpander"] summary p,
+div[data-testid="stExpander"] summary span {
+    background-color: #172554 !important;
+    color: #ffffff !important;
+}
+div[data-testid="stExpander"] details,
+div[data-testid="stExpander"] [data-testid="stExpanderDetails"],
+div[data-testid="stExpander"] [data-testid="stExpanderDetails"] * {
+    background-color: #0f172a !important;
+    color: #ffffff !important;
+}
+span[data-baseweb="tag"],
+span[data-baseweb="tag"] * {
+    background-color: #e0f2fe !important;
+    color: #0369a1 !important;
+}
+</style>
+""", unsafe_allow_html=True)
