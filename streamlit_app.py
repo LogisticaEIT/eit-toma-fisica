@@ -2085,8 +2085,6 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     st.markdown("---")
     st.caption("Muestreo Diario ABCXYZ (Lotes)")
     tam_lote = st.number_input("SKUs por lote diario:", min_value=10, max_value=1000, value=int(st.session_state.get("tamano_lote_dia", 100)), step=10, key="tam_lote_in")
-    ubic_raw = st.text_input("Ubicación (MAYÚSCULAS):", placeholder="EJ: N2611", key=f"ubic_in_{cap_v}")
-    ubic = norm_mayus_limpio(ubic_raw)
     st.session_state["tamano_lote_dia"] = int(tam_lote)
     lote_idx = st.number_input("Lote diario #:", min_value=1, max_value=200, value=int(st.session_state.get("lote_dia_idx", 1)), step=1, key="lote_idx_in")
     st.session_state["lote_dia_idx"] = int(lote_idx)
@@ -2559,6 +2557,8 @@ with tab_op:
         valor_inicial_q = 1
 
     cant = c5.number_input("Cantidad (Q):", step=1, value=valor_inicial_q, key=q_key)
+    ubic_raw = c6.text_input("Ubicación (MAYÚSCULAS):", placeholder="EJ: N2611", key=f"ubic_in_{cap_v}")
+    ubic = norm_mayus_limpio(ubic_raw)
     if float(cant) != 0.0:
         st.session_state["ultima_q_valida"] = cant
         if cod_sku and st.session_state.get("sku_pend_scan") == cod_sku:
