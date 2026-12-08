@@ -2698,6 +2698,7 @@ with tab_op:
 
     with st.expander("Tabla de Lote Auditado", expanded=False):
         df_lote_tbl = construir_dataframe_abcxyz(skus_unicos, desc_map, mapa_abcxyz, ya_aud)
+        if "Estado_Conteo" in df_lote_tbl.columns: df_lote_tbl = df_lote_tbl[df_lote_tbl["Estado_Conteo"].astype(str).str.upper() != "CUADRADO (OK)"]
         render_tabla_segura(
             df_lote_tbl,
             ["Orden", "COD_SKU", "ABCXYZ", "Estado_Conteo", "Saldo_Bod", "Proveedor", "DESCRIPCIÓN"],
