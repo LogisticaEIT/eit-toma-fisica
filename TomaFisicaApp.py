@@ -2559,12 +2559,13 @@ if es_admin and reversos_pend_all:
 if es_admin:
     titulos_tabs = [
         "Operación y Captura de Campo",
+        "Autorización de Diferencias y Reversos",
         "Dashboard Estadístico & Avance Visual",
         f"Etiquetas A4 (~5,8×2,5 cm) [{len(st.session_state['cola_etiquetas'])}]",
         f"Exportación, Detalle & {PESTANA_LOGS_GS}",
     ]
     tabs_obj = st.tabs(titulos_tabs)
-    tab_op, tab_dash, tab_etq, tab_exp = tabs_obj[0], tabs_obj[1], tabs_obj[2], tabs_obj[3]
+    tab_op, tab_rev_adm, tab_dash, tab_etq, tab_exp = tabs_obj[0], tabs_obj[1], tabs_obj[2], tabs_obj[3], tabs_obj[4]
 else:
     titulos_tabs = [
         "Operación y Captura de Campo",
@@ -3158,17 +3159,11 @@ with tab_op:
     render_tabla_segura(prev_df.iloc[::-1], ["Timestamp", "Bodega", "COD_SKU", "ABCXYZ", "Q", "DIFERENCIA", "ESTADO", "Estado_Reverso"], max_filas=6)
 
 if tab_dash is not None:
-    with tab_dash:
-        st.markdown("### Panorama General de Toma Física & Avance Nacional")
-        st.caption(
-            f"**Fuente de datos:** `{origen_label}` | **Filas base:** `{len(df_base_rep)}` -> **Filtradas:** `{len(df_rep)}` | "
-            f"**Filtros:** Periodo `{f_per}` | Bodega `{f_bod}` | Ciudad `{f_ciu}` | Custodio `{f_cus}` | SKU `{f_sku}` | Prov `{f_prv}`"
-        )
-
+    with tab_rev_adm:
+        st.markdown("### Autorización de Diferencias y Reversos (Revisión con Custodio)")
         pend_rev_df = df_base_rep[
             (df_base_rep["Q"] < 0) & (df_base_rep["Estado_Reverso"] == "PENDIENTE_REVERSO")
         ] if not df_base_rep.empty else pd.DataFrame(columns=COLS_REP)
-        st.markdown("#### Autorización de Reversos Pendientes (Superusuario)")
         if es_admin and not df_base_rep.empty and "Estado_Auditoria" in df_base_rep.columns:
             _cuar_df = df_base_rep[df_base_rep["Estado_Auditoria"] == "POR AUTORIZAR (CUARENTENA)"]
             if not _cuar_df.empty:
@@ -3207,6 +3202,15 @@ if tab_dash is not None:
                     st.session_state["ultimo_tx_resumen"] = f"<b>Reverso rechazado:</b> <code>{html.escape(sel_tx_rev)}</code>; no altera el consolidado oficial."
                     st.rerun()
         st.divider()
+
+
+    with tab_dash:
+        st.markdown("### Panorama General de Toma Física & Avance Nacional")
+        st.caption(
+            f"**Fuente de datos:** `{origen_label}` | **Filas base:** `{len(df_base_rep)}` -> **Filtradas:** `{len(df_rep)}` | "
+            f"**Filtros:** Periodo `{f_per}` | Bodega `{f_bod}` | Ciudad `{f_ciu}` | Custodio `{f_cus}` | SKU `{f_sku}` | Prov `{f_prv}`"
+        )
+
 
         if df_rep.empty:
             st.markdown("<div style=\"color:#FFFFFF;font-weight:600;padding:8px 0;\">No hay registros que coincidan con los filtros seleccionados en la carpeta 3 del panel izquierdo.</div>", unsafe_allow_html=True)
