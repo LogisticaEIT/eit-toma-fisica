@@ -1071,6 +1071,61 @@ def marcar_enviado(tx_id):
             pass
 
 
+def huellas_reportadas():
+    if os.path.exists(enviados_path):
+        try:
+            with open(enviados_path, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            if isinstance(d, dict):
+                return d
+            if isinstance(d, list):
+                return {norm_mayus_limpio(x): {"DIFERENCIA": None, "ESTADO": None} for x in d if norm_mayus_limpio(x)}
+        except Exception:
+            pass
+    return {}
+
+def marcar_huella_reportada(tx_id, diferencia, estado):
+    t = norm_mayus_limpio(tx_id)
+    if not t:
+        return
+    h = huellas_reportadas()
+    h[t] = {"DIFERENCIA": diferencia, "ESTADO": str(estado or "").strip()}
+    try:
+        carpeta_env = os.path.dirname(enviados_path)
+        if carpeta_env:
+            os.makedirs(carpeta_env, exist_ok=True)
+        with open(enviados_path, "w", encoding="utf-8") as f:
+            json.dump(h, f, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
+def preparar_df_contable(df_in, bloquear_pendientes=True):
+    if df_in is None or df_in.empty:
+        return df_in, 0, 0
+    h = huellas_reportadas()
+    out_rows = []
+    omitidos_dup = 0
+    omitidos_pend = 0
+    for _, row in df_in.iterrows():
+        est = str(row.get("ESTADO") or "").strip()
+        if bloquear_pendientes and est in ("PENDIENTE_REVERSO", "REVERSO_RECHAZADO", "POR AUTORIZAR (CUARENTENA)"):
+            omitidos_pend += 1
+            continue
+        tx = norm_mayus_limpio(row.get("ID_Tx") or "")
+        dif_act = row.get("DIFERENCIA")
+        prev = h.get(tx)
+        r_dict = row.to_dict()
+        if isinstance(prev, dict) and (prev.get("DIFERENCIA") is not None or prev.get("ESTADO") is not None):
+            mismo_dif = str(prev.get("DIFERENCIA")) == str(dif_act)
+            mismo_est = str(prev.get("ESTADO") or "").strip() == est
+            if mismo_dif and mismo_est:
+                omitidos_dup += 1
+                continue
+            r_dict["ESTADO"] = f"{est} [MODIFICADO_POST_REPORTE]" if est else "MODIFICADO_POST_REPORTE"
+        out_rows.append(r_dict)
+    return pd.DataFrame(out_rows, columns=df_in.columns), omitidos_dup, omitidos_pend
+
+
 @st.cache_data(ttl=60, show_spinner=False)
 def leer_gs():
     out = []
