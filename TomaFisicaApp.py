@@ -1428,7 +1428,7 @@ def consolidar_df_por_sku(df_in):
             "COD_SKU": sku_k,
             "ABCXYZ": norm_mayus_limpio(grp["ABCXYZ"].iloc[-1] or "") if "ABCXYZ" in grp.columns else "",
             "DESCRIPCIÓN": str((grp["DESCRIPCIÓN"].iloc[-1] if "DESCRIPCIÓN" in grp.columns else (grp["DESCRIPCION"].iloc[-1] if "DESCRIPCION" in grp.columns else "")) or ""),
-            "PROVEEDOR": norm_mayus_limpio(grp["PROVEEDOR"].iloc[-1] or ""),
+            "PROVEEDOR": norm_mayus_limpio(grp["PROVEEDOR"].iloc[-1] or "") if "PROVEEDOR" in grp.columns else "",
             "Tx_Count": int(len(grp)),
             "Q_Neta": q_neta,
             "QSA_Teorico": q_teo,
