@@ -554,6 +554,17 @@ def calcular_clasificacion_abcxyz(skus_lista, nac_rows, dict_maestro, bod, muest
     return resultado
 
 
+def _sku_es_auditado(sku_val, aud_set):
+    s_n = norm_mayus_limpio(sku_val)
+    if not s_n: return False
+    s_sp = s_n.split('-', 1)[1].strip() if '-' in s_n else s_n
+    for x in aud_set:
+        x_n = norm_mayus_limpio(x)
+        if not x_n: continue
+        x_sp = x_n.split('-', 1)[1].strip() if '-' in x_n else x_n
+        if s_n == x_n or s_sp == x_n or s_n == x_sp or (s_sp and s_sp == x_sp): return True
+    return False
+
 def construir_dataframe_abcxyz(skus_lista, desc_map, mapa_abcxyz, ya_aud):
     filas = []
     for i, sv in enumerate(skus_lista, start=1):
@@ -2664,7 +2675,7 @@ with tab_op:
 
     tot_teo_bod = len(skus_unicos)
     ya_aud_n = {norm_mayus_limpio(x) for x in ya_aud if norm_mayus_limpio(x)}
-    aud_bod_cnt = len([s for s in skus_unicos if norm_mayus_limpio(s) in ya_aud_n])
+    aud_bod_cnt = len([s for s in skus_unicos if _sku_es_auditado(s, ya_aud)])
     pend_bod_cnt = max(tot_teo_bod - aud_bod_cnt, 0)
     st.caption(
         f"Guía SKU Bodega `{bod_norm}` ({rango_txt}) -> SKUs Lote: **{tot_teo_bod}** | "
@@ -2672,7 +2683,7 @@ with tab_op:
     )
 
     opts = ["-- SELECCIONE O ESCANEE SKU --"] + [
-        f"{s} [{mapa_abcxyz.get(s, {}).get('ABCXYZ', 'CZ')}] | {'[AUDITADO]' if norm_mayus_limpio(s) in ya_aud_n else '[PENDIENTE]'} {desc_map.get(s, '')}"
+        f"{s} [{mapa_abcxyz.get(s, {}).get('ABCXYZ', 'CZ')}] | {'[AUDITADO]' if _sku_es_auditado(s, ya_aud) else '[PENDIENTE]'} {desc_map.get(s, '')}"
         for s in skus_unicos
     ]
     st.caption("TEÓRICOS / LOTE DE TRABAJO")
