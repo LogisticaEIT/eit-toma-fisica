@@ -1404,7 +1404,9 @@ def consolidar_df_por_sku(df_in):
     for (per_k, bod_k, sku_k), grp in df_of.groupby(["Periodo", "Bodega", "COD_SKU"], as_index=False):
         q_neta = round(float(grp["Q"].sum()), 4)
         q_teo = float(grp["QSA_Teorico"].max())
-        cu = float(grp["COSTO UNITARIO"].max())
+        _col_cu = next((c for c in ["COSTO UNITARIO", "CU", "COSTO_UNITARIO"] if c in grp.columns), None)
+        _s_cu = pd.to_numeric(grp[_col_cu], errors="coerce").dropna() if _col_cu else None
+        cu = float(_s_cu.max()) if (_s_cu is not None and not _s_cu.empty) else 0.0
         dif_neta, est_neto, c_tot_neto, c_dif_neto, cu_limp = calcular_dif_estado_costo(
             q_neta, q_teo, q_neta, cu, est_rev="NO_APLICA"
         )
