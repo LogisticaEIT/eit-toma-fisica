@@ -1412,7 +1412,7 @@ def consolidar_df_por_sku(df_in):
         )
         filas.append({
             "Periodo": per_k,
-            "Ciudad": str(grp["Ciudad"].iloc[-1] or ""),
+            "Ciudad": str(grp["Ciudad"].iloc[-1] or "") if "Ciudad" in grp.columns else ("QUITO" if str(bod_k).strip() in ("01", "05") else ("GUAYAQUIL" if str(bod_k).strip() == "03" else "")),
             "Bodega": bod_k,
             "COD_SKU": sku_k,
             "ABCXYZ": norm_mayus_limpio(grp["ABCXYZ"].iloc[-1] or ""),
