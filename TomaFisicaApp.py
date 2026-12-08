@@ -1407,6 +1407,9 @@ def consolidar_df_por_sku(df_in):
     ]
     if df_in is None or df_in.empty:
         return pd.DataFrame(columns=cols_out)
+    if "ESTADO" not in df_in.columns: df_in = df_in.assign(ESTADO="")
+    for c, v in [("Periodo", ""), ("Bodega", ""), ("COD_SKU", ""), ("Q", 0.0), ("QSA_Teorico", 0.0)]:
+        if c not in df_in.columns: df_in = df_in.assign(**{c: v})
     df_of = df_in[~df_in["ESTADO"].isin(["PENDIENTE_REVERSO", "REVERSO_RECHAZADO"])].copy()
     if df_of.empty:
         return pd.DataFrame(columns=cols_out)
@@ -1552,6 +1555,10 @@ def construir_metricas_avance(df, nac_rows, muestreo=True):
     if df.empty:
         return []
     filas = []
+    if "Correo_Usuario" not in df.columns: df = df.assign(Correo_Usuario="")
+    if "ESTADO" not in df.columns: df = df.assign(ESTADO="")
+    for c, v in [("Periodo", ""), ("Bodega", "")]:
+        if c not in df.columns: df = df.assign(**{c: v})
     for (per_k, bod_k, cus_k), grp in df.groupby(["Periodo", "Bodega", "Correo_Usuario"]):
         grp_ok = grp[~grp["ESTADO"].isin(["PENDIENTE_REVERSO", "REVERSO_RECHAZADO"])]
         df_sku_u = consolidar_df_por_sku(grp_ok)
