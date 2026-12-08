@@ -2652,7 +2652,7 @@ with tab_op:
         st.session_state[_k_lote] = lote_act
     lote_sel = l_col_a.number_input("Lote #:", min_value=1, max_value=total_lotes_seg, step=1, key=_k_lote)
     st.session_state["lote_dia_idx"] = int(lote_sel)
-    ver_todo_lote = l_col_b.checkbox("Ver todos", value=not muestreo, key=f"ver_all_lote_{bod_norm}_{cap_v}")
+    ver_todo_lote = l_col_b.checkbox("Ver todos", value=False, key=f"ver_all_lote_{bod_norm}_{cap_v}")
 
     if ver_todo_lote:
         skus_unicos = skus_seg
