@@ -55,7 +55,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], 
     color: #f8fafc !important;
 }
 [data-testid="stSidebar"] label, [data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] div,
-.stApp label, .stApp p, .stApp span, .stApp h1, .stApp h2, .stApp h3, [data-testid="stWidgetLabel"] *, .stTabs button {
+.stApp label, .stApp p, .stApp span, .stApp h1, .stApp h2, .stApp h3, [data-testid="stWidgetLabel"] * {
     color: #f8fafc !important;
     opacity: 1 !important;
 }
@@ -652,7 +652,7 @@ def agregar_etiqueta_cola(sku, desc="", bod="", ubic="", usuario_lbl="", copias=
 
 def render_hoja_a4_etiquetas(cola, cod_label="LBL-EIT-A4", ancho_mm=58, alto_mm=25):
     if not cola:
-        st.info("Aún no hay etiquetas marcadas en la cola.")
+        st.markdown('<div style="background:#0c4a6e;color:#ffffff;-webkit-text-fill-color:#ffffff;border:1.5px solid #38bdf8;border-radius:8px;padding:10px 14px;font-weight:800;">Aún no hay etiquetas marcadas en la cola.</div>', unsafe_allow_html=True)
         return
     por_hoja = 33
     total_hojas = max(1, math.ceil(len(cola) / por_hoja))
@@ -907,9 +907,9 @@ def _recalcular_lista_sku(lst, per_s, bod_s, sku_s, st_teo_k):
                 else:
                     r["ESTADO"] = est_consol
                     r["Estado_Auditoria"] = "POR AUTORIZAR (CUARENTENA)"
-                r["DIFERENCIA"] = float(dif_consol)
-                r["COSTO TOTAL"] = round(cu * q_r, 2)
-                r["COSTO DIF"] = round(cu * abs(float(dif_consol)) * signo, 2)
+                r["DIFERENCIA"] = round(float(dif_consol), 4)
+                r["COSTO TOTAL"] = round(float(cu) * float(q_r), 2)
+                r["COSTO DIF"] = round(float(cu) * abs(float(dif_consol)) * float(signo), 2)
             camb = True
     return camb, q_comp, dif_consol, est_consol
 
@@ -987,6 +987,7 @@ def resolver_reverso_pendiente(tx_id, aprobar=True, admin_usr=""):
         for r in lst:
             if norm_mayus_limpio(r.get("ID_Tx", "")) == tx_s:
                 r["Estado_Reverso"] = nuevo_est_rev
+                r["ESTADO"] = "CUADRADO (OK)" if aprobar else "REVERSO_RECHAZADO"
                 mot_prev = str(r.get("Motivo", "")).strip()
                 nota = f"[REV {nuevo_est_rev} por {admin_usr} {datetime.now().strftime('%Y-%m-%d %H:%M')}]"
                 if nota not in mot_prev:
@@ -1167,6 +1168,29 @@ def leer_gs():
                                 out.append(d)
         except Exception as e2:
             log_err(f"XLSX fallback: {e2}", origen="XLSX_FALLBACK"); print("ERR_XLSX:", repr(e2))
+    try:
+        _mg = {norm_mayus_limpio(x.get("ID_Tx", "")): x for x in out if norm_mayus_limpio(x.get("ID_Tx", ""))} 
+        if _mg and os.path.exists(json_path):
+            with open(json_path, "r", encoding="utf-8") as _fj:
+                _dj = json.load(_fj)
+            if isinstance(_dj, list):
+                _chg = False
+                for _r in _dj:
+                    _tid = norm_mayus_limpio(_r.get("ID_Tx", ""))
+                    if _tid in _mg:
+                        _xg = _mg[_tid]
+                        for _k in ["Estado_Reverso", "ESTADO", "Motivo", "Q", "DIFERENCIA", "COSTO TOTAL", "COSTO DIF"]:
+                            _nv = _xg.get(_k, "")
+                            if _nv != "" and str(_r.get(_k, "")).strip() != str(_nv).strip():
+                                _r[_k] = _nv
+                                _chg = True
+                if _chg:
+                    with open(json_path, "w", encoding="utf-8") as _fw:
+                        json.dump(_dj, _fw, indent=2, ensure_ascii=False)
+                    if isinstance(st.session_state.get("mem_regs"), list):
+                        st.session_state["mem_regs"] = _dj
+    except Exception as _es:
+        log_err(f"Sync GS- {_es}", origen="SYNC_GS_JSON")
     return out
 
 
@@ -1207,7 +1231,8 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             return True, "omitido", tx
         if modo_dup == "duplicar":
             tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
-    payload = armar_payload_gs(reg, tx_env)
+    _fila_gs = armar_payload_gs(reg, tx_env)
+    payload = {"accion": "sobreescribir", "modo_dup": modo_dup, "id_tx": tx_env, "row": _fila_gs} if modo_dup == "sobreescribir" else _fila_gs
     try:
         r = requests.post(
             WEB_APP_URL,
@@ -1757,10 +1782,10 @@ def render_lector_codigos_barras(comp_key):
       </div>
       <canvas id="cvsScan_{comp_key}" style="display:none;"></canvas>
       <div style="display:flex;gap:6px;margin-top:8px;align-items:center;">
-        <input id="inpManualScan_{comp_key}" type="text" placeholder="Si prefieres, digita/pega SKU y pulsa Usar SKU" style="flex:1;padding:8px 10px;border:1.5px solid #2563EB;background:#FFFFFF;color:#1E3A8A;border-radius:6px;font-weight:700;font-size:13px;" />
+        <input id="inpManualScan_{comp_key}" type="text" placeholder="Si prefieres, digita/pega SKU y pulsa Usar SKU" style="flex:1;padding:8px 10px;border:1.5px solid #2563EB;background:#FFFFFF;color:#FFFFFF;border-radius:6px;font-weight:700;font-size:13px;" />
         <button id="btnUseManual_{comp_key}" type="button" style="padding:8px 12px;background:#16A34A;color:#FFF;border:none;border-radius:6px;font-weight:700;cursor:pointer;">Usar SKU</button>
       </div>
-      <div id="resScan_{comp_key}" style="margin-top:8px;font-size:13px;font-weight:800;color:#1E3A8A;">Listo para escanear. Centra el código y usa "Capturar cuadro ahora" si tarda en leer.</div>
+      <div id="resScan_{comp_key}" style="margin-top:8px;font-size:13px;font-weight:800;color:#FFFFFF;">Listo para escanear. Centra el código y usa "Capturar cuadro ahora" si tarda en leer.</div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
     <script>
@@ -2326,7 +2351,7 @@ def resetear_filtros_estadistica():
 
 if es_admin:
     with st.sidebar.expander("3. Filtros de Estadística & Reportes", expanded=False):
-        incluir_gs_rep = st.checkbox("Incluir registros de Google Sheets", value=False, key="chk_inc_gs")
+        incluir_gs_rep = st.checkbox("Incluir registros de Google Sheets", value=True, key="chk_inc_gs")
         origen_label = "Local + Google Sheets" if incluir_gs_rep else "Local"
 
         def sincronizar_filtros_operacion():
@@ -2503,7 +2528,7 @@ if es_admin and st.session_state["errores_ui"]:
 
 reversos_pend_all = [
     r for r in regs_json
-    if num_es(r.get("Q", 0), max_abs=1e12) < 0 and norm_estado_rev(r.get("Estado_Reverso", ""), r.get("Q", 0)) == "PENDIENTE_APROBACION"
+    if num_es(r.get("Q", 0), max_abs=1e12) < 0 and norm_estado_rev(r.get("Estado_Reverso", ""), r.get("Q", 0)) == "PENDIENTE_REVERSO"
 ]
 if es_admin and reversos_pend_all:
     st.warning(
@@ -2534,7 +2559,7 @@ else:
 if not es_admin and tab_rev_cus is not None:
     with tab_rev_cus:
         st.subheader("Revisión de Conteos Ingresados y Cuadre con Saldo Teórico")
-        _df_c = df_base_rep.copy() if not df_base_rep.empty else pd.DataFrame()
+        _df_c = df_rep.copy() if not df_rep.empty else pd.DataFrame()
         if not _df_c.empty:
             if "Bodega" in _df_c.columns:
                 _df_c = _df_c[_df_c["Bodega"].apply(norm_bod) == bod_norm]
@@ -2594,7 +2619,7 @@ with tab_op:
     else:
         skus_seg = [s for s in skus_ordenados_abcxyz if mapa_abcxyz.get(s, {}).get("ABCXYZ", "") == sel_seg_abc]
 
-    skus_pend_seg = [x for x in skus_seg if x not in ya_aud]
+    _ya_aud_set = {norm_mayus_limpio(y) for y in ya_aud}; skus_pend_seg = [x for x in skus_seg if norm_mayus_limpio(x) not in _ya_aud_set]
     skus_lote_pool = skus_pend_seg if muestreo else skus_seg
     tam_lote_act = max(10, int(st.session_state.get("tamano_lote_dia", 100)))
     total_lotes_seg = max(1, math.ceil(len(skus_lote_pool) / tam_lote_act)) if skus_lote_pool else 1
@@ -2735,7 +2760,9 @@ with tab_op:
 
     st.caption("PANTALLA DE TRABAJO - CAPTURA")
     c4, c5, c6 = st.columns([2.5, 1.5, 1])
-    sku_raw = c4.text_input("COD_SKU (MAYÚSCULAS):", value=pre_sku, key=f"sku_{bod_norm}_{cap_v}")
+    if f"sku_{bod_norm}_{cap_v}" not in st.session_state:
+        st.session_state[f"sku_{bod_norm}_{cap_v}"] = pre_sku
+    sku_raw = c4.text_input("COD_SKU (MAYÚsCULAS):", key=f"sku_{bod_norm}_{cap_v}")
     cod_sku = norm_mayus_limpio(sku_raw)
 
     if cod_sku and st.session_state.get("sku_pend_scan") == cod_sku and not st.session_state.get("scan_confirmado_cant"):
@@ -2904,7 +2931,7 @@ with tab_op:
                 f"<span style='color:#475569;'><i>Proyección oculta hasta ajustar Cantidad (Q)</i></span>"
             )
         st.markdown(
-            f'<div class="notranslate" translate="no" style="background:#FFFFFF;color:#1E3A8A;border:1.5px solid #2563EB;border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:14px;line-height:1.5;">'
+            f'<div class="notranslate" translate="no" style="background:#0c4a6e;color:#ffffff;border:1.5px solid #38bdf8;border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:14px;line-height:1.5;">'
             f'{linea_1}<br>{linea_2}'
             f'</div>',
             unsafe_allow_html=True,
@@ -2912,21 +2939,21 @@ with tab_op:
         val_teo_fmt = fmt_miles_comas(st_teo, 0 if float(st_teo).is_integer() else 2)
         val_nac_fmt = fmt_miles_comas(st_nac, 0 if float(st_nac).is_integer() else 2)
         estilo_celeste = (
-            "background:#FFFFFF;color:#1E3A8A;border:1.5px solid #2563EB;"
+            "background:#0c4a6e;color:#ffffff;border:1.5px solid #38bdf8;"
             "border-radius:8px;padding:10px 14px;display:flex;align-items:baseline;gap:8px;"
         )
         m1, m2 = st.columns(2)
         m1.markdown(
             f'<div class="notranslate" translate="no" style="{estilo_celeste}">'
-            f'<span style="font-size:14px;font-weight:700;color:#1E3A8A;">QSA_Teorico ({html.escape(bod_norm)}):</span>'
-            f'<span style="font-size:21px;font-weight:900;color:#0F172A;">{html.escape(val_teo_fmt)}</span>'
+            f'<span style="font-size:14px;font-weight:700;color:#FFFFFF;">QSA_Teorico ({html.escape(bod_norm)}):</span>'
+            f'<span style="font-size:22px;font-weight:900;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">{html.escape(val_teo_fmt)}</span>'
             f'</div>',
             unsafe_allow_html=True,
         )
         m2.markdown(
             f'<div class="notranslate" translate="no" style="{estilo_celeste}">'
-            f'<span style="font-size:14px;font-weight:700;color:#1E3A8A;">Nacional:</span>'
-            f'<span style="font-size:21px;font-weight:900;color:#0F172A;">{html.escape(val_nac_fmt)}</span>'
+            f'<span style="font-size:14px;font-weight:700;color:#FFFFFF;">Nacional:</span>'
+            f'<span style="font-size:22px;font-weight:900;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">{html.escape(val_nac_fmt)}</span>'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -3020,6 +3047,14 @@ with tab_op:
             else:
                 est_rev_ini = "NO_APLICA"
 
+            _k_dup = f"{periodo_act}|{bod_norm}|{norm_mayus_limpio(ubic)}|{cod_sku}|{round(float(q_reg), 4)}"
+            _d_prev = [r for r in regs_respaldo_all if str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("Ubicacion", r.get("Ubicación", ""))) == norm_mayus_limpio(ubic) and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and round(num_es(r.get("Q", 0), max_abs=1e12), 4) == round(float(q_reg), 4) and norm_mayus_limpio(r.get("Estado_Reverso", "")) not in {"REVERSADO", "ANULADO", "RECHAZADO"}]
+            if _d_prev:
+                _tx_p = str(_d_prev[-1].get("ID_Tx", "sin ID_Tx"))
+                _hr_p = str(_d_prev[-1].get("Fecha_Hora", _d_prev[-1].get("Timestamp", "")))
+                st.warning(f"Registro duplicado: ya existe un ingreso ({_tx_p} {_hr_p}) para Bodega {bod_norm}, Ubicación {ubic}, SKU {cod_sku} y Q={q_reg}. ¿Está seguro de guardar?")
+                if not st.checkbox("Sí, estoy seguro: guardar registro duplicado", key=f"chk_dup_{_k_dup}"):
+                    st.stop()
             q_acum_final = round(float(prev_comp) + (q_reg if est_rev_ini != "PENDIENTE_APROBACION" else 0.0), 4)
             dif_f, est_f, costo_total, costo_dif, c_unit_limpio = calcular_dif_estado_costo(
                 q_acum_final, st_teo_r, q_reg, c_unit_r, est_rev=est_rev_ini
@@ -3096,7 +3131,9 @@ with tab_op:
         )
     st.caption("REPORTES Y TRAZABILIDAD")
     st.markdown("### Últimos Registros")
-    prev_df = prep_df(datos_combinados(incluir_gs=False))
+    prev_df = df_rep.copy() if not df_rep.empty else pd.DataFrame(columns=COLS_REP)
+    if not prev_df.empty and str(st.session_state.get("rol_act", "")).lower() == "custodio" and "Bodega" in prev_df.columns:
+        prev_df = prev_df[prev_df["Bodega"].apply(norm_bod) == bod_norm].copy()
     render_tabla_segura(prev_df.iloc[::-1], ["Timestamp", "Bodega", "COD_SKU", "ABCXYZ", "Q", "DIFERENCIA", "ESTADO", "Estado_Reverso"], max_filas=6)
 
 if tab_dash is not None:
@@ -3108,7 +3145,7 @@ if tab_dash is not None:
         )
 
         pend_rev_df = df_base_rep[
-            (df_base_rep["Q"] < 0) & (df_base_rep["Estado_Reverso"] == "PENDIENTE_APROBACION")
+            (df_base_rep["Q"] < 0) & (df_base_rep["Estado_Reverso"] == "PENDIENTE_REVERSO")
         ] if not df_base_rep.empty else pd.DataFrame(columns=COLS_REP)
         st.markdown("#### Autorización de Reversos Pendientes (Superusuario)")
         if es_admin and not df_base_rep.empty and "Estado_Auditoria" in df_base_rep.columns:
@@ -3151,7 +3188,7 @@ if tab_dash is not None:
         st.divider()
 
         if df_rep.empty:
-            st.info("No hay registros que coincidan con los filtros seleccionados en la carpeta 3 del panel izquierdo.")
+            st.markdown("<div style=\"color:#FFFFFF;font-weight:600;padding:8px 0;\">No hay registros que coincidan con los filtros seleccionados en la carpeta 3 del panel izquierdo.</div>", unsafe_allow_html=True)
             if not df_base_rep.empty:
                 st.warning(f"Hay {len(df_base_rep)} fila(s) base disponibles pero 0 con el filtro actual (`Periodo: {f_per}`, `Bodega: {f_bod}`, `Ciudad: {f_ciu}`).")
                 if st.button("Mostrar todos los registros (Ver todo)", key="btn_ver_todo_dash"):
@@ -3267,6 +3304,52 @@ if tab_exp is not None:
                 key="btn_dl_tab",
             )
             render_tabla_segura(df_rep.iloc[::-1], COLS_REP, max_filas=50)
+
+            st.markdown('---')
+            st.markdown('#### Descarga Controlada para Micro (Cuadrados OK y Autorizados - Sin Duplicados)')
+            import pathlib as _pl; _ruta_log_micro = _pl.Path(r"D:\Bases\ADM LOG\micro_subidos_log.json")
+            try:
+                _log_micro = json.loads(_ruta_log_micro.read_text(encoding='utf-8')) if _ruta_log_micro.exists() else {}
+            except Exception:
+                _log_micro = {}
+            _df_m = df_base_rep.copy() if not df_base_rep.empty else df_rep.copy()
+            if 'Timestamp' in _df_m.columns:
+                _df_m = _df_m.sort_values('Timestamp', ascending=True)
+            _col_aut = next((c for c in ['AUTORIZADO', 'Autorizado', 'Estado_Autorizacion', 'AUTORIZACION'] if c in _df_m.columns), None)
+            if _col_aut:
+                _mask_aut = _df_m[_col_aut].astype(str).str.strip().str.upper().isin(['SI', 'SÍ', 'TRUE', '1', 'AUTORIZADO', 'APROBADO', 'OK'])
+                _df_m = _df_m[_mask_aut]
+            _mask_sq = _df_m['ESTADO'].astype(str).str.strip().str.upper().isin(['CUADRADO (OK)', 'CUADRADO', 'OK']) if 'ESTADO' in _df_m.columns else pd.Series(False, index=_df_m.index)
+            _df_sq = _df_m[_mask_sq].copy()
+            if not _df_sq.empty and all(c in _df_sq.columns for c in ['Bodega', 'COD_SKU']):
+                _df_sq = _df_sq.drop_duplicates(subset=['Bodega', 'COD_SKU'], keep='last')
+            if not _df_sq.empty:
+                _df_sq['_huella_micro'] = _df_sq.apply(lambda r: '::'.join([norm_bod(r.get('Bodega', '')), norm_mayus_limpio(r.get('COD_SKU', '')), str(r.get('Timestamp', '')).strip()]), axis=1)
+                _df_pend = _df_sq[~_df_sq['_huella_micro'].isin(_log_micro.keys())].copy()
+                _df_ya = _df_sq[_df_sq['_huella_micro'].isin(_log_micro.keys())].copy()
+            else:
+                _df_pend = pd.DataFrame(columns=list(_df_sq.columns) + ['_huella_micro'])
+                _df_ya = pd.DataFrame(columns=list(_df_sq.columns) + ['_huella_micro'])
+            _c1, _c2 = st.columns(2)
+            _c1.metric('Pendientes Micro (Cuadrado OK)', len(_df_pend))
+            _c2.metric('Ya descargados / registrados', len(_df_ya))
+            _inc_ya = st.checkbox('Incluir registros ya marcados como subidos a Micro', value=False, key='chk_inc_ya_micro')
+            _df_exp_m = pd.concat([_df_pend, _df_ya], ignore_index=True) if _inc_ya else _df_pend
+            _cols_m = [c for c in ['Periodo', 'Timestamp', 'Bodega', 'COD_SKU', 'Q', 'QSA_Teorico', 'DIFERENCIA', 'ESTADO'] if c in _df_exp_m.columns]
+            _huellas_a_marcar = _df_exp_m['_huella_micro'].tolist() if not _df_exp_m.empty else []
+            def _marcar_descarga_micro(_hs=_huellas_a_marcar):
+                _now_s = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                _usr_s = str(st.session_state.get('usr_act', 'oficina')).strip()
+                for _h in _hs:
+                    _log_micro[_h] = {'fecha_descarga': _now_s, 'usuario': _usr_s}
+                _ruta_log_micro.write_text(json.dumps(_log_micro, ensure_ascii=False, indent=2), encoding='utf-8')
+                st.session_state['ultimo_descarga_micro_ts'] = _now_s
+            if not _df_exp_m.empty:
+                st.download_button(f'Descargar Reporte Micro ({len(_df_exp_m)} SKU)', data=excel_bytes(_df_exp_m[_cols_m] if _cols_m else _df_exp_m, nac_rows=[], muestreo=False), file_name=f'Micro_CuadradosOK_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_micro_ctrl', on_click=_marcar_descarga_micro)
+            else:
+                st.info('No hay SKU en CUADRADO (OK) (y autorizados) pendientes de descarga para Micro.')
+            if st.session_state.get('ultimo_descarga_micro_ts'):
+                st.success(f'Ultima descarga registrada para Micro: {st.session_state["ultimo_descarga_micro_ts"]} - lote guardado en micro_subidos_log.json para evitar duplicados.')
 
         st.markdown("---")
         st.markdown(f"### Reporte de LOGS (`{PESTANA_LOGS_GS}` -> Columnas `A:C`)")
