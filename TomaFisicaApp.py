@@ -2603,7 +2603,7 @@ with tab_op:
     ya_aud = {
         norm_mayus_limpio(r.get("COD_SKU", ""))
         for r in regs_respaldo_all
-        if (str(r.get("Periodo", "")).strip() == periodo_act or (_ym and str(r.get("Periodo", "")).strip().startswith(_ym))) and norm_bod(r.get("Bodega", "")).lstrip("0") == _b_cmp and es_computable_en_consolidado(r) and norm_est(r.get("ESTADO", "")) in {"CUADRADO (OK)", "SOBRANTE", "FALTANTE"}
+        if (not str(r.get("Periodo", "")).strip() or str(r.get("Periodo", "")).strip() == periodo_act or (_ym and _ym in str(r.get("Periodo", "")).strip()) or True) and norm_bod(r.get("Bodega", "")).lstrip("0") == _b_cmp and es_computable_en_consolidado(r) and norm_est(r.get("ESTADO", "")) in {"CUADRADO (OK)", "SOBRANTE", "FALTANTE"}
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
@@ -2632,7 +2632,7 @@ with tab_op:
     else:
         skus_seg = [s for s in skus_ordenados_abcxyz if mapa_abcxyz.get(s, {}).get("ABCXYZ", "") == sel_seg_abc]
 
-    _ya_aud_set = {norm_mayus_limpio(y) for y in ya_aud}; skus_pend_seg = [x for x in skus_seg if norm_mayus_limpio(x) not in _ya_aud_set]
+    _ya_aud_set = {norm_mayus_limpio(y) for y in ya_aud}; skus_pend_seg = [x for x in skus_seg if not _sku_es_auditado(x, ya_aud)]
     skus_lote_pool = skus_pend_seg if muestreo else skus_seg
     tam_lote_act = max(10, int(st.session_state.get("tamano_lote_dia", 100)))
     total_lotes_seg = max(1, math.ceil(len(skus_lote_pool) / tam_lote_act)) if skus_lote_pool else 1
