@@ -3161,6 +3161,10 @@ with tab_op:
 if tab_dash is not None:
     with tab_rev_adm:
         st.markdown("### Autorización de Diferencias y Reversos (Revisión con Custodio)")
+        if st.button("Sincronizar GS -> JSON", use_container_width=True, key="btn_sync_gs_rev"):
+            _ag_r, _tot_r = sincronizar_gs_a_json(forzar_refresco=True)
+            st.session_state["ultimo_tx_resumen"] = f"<b>Sync GS -> JSON:</b> {_ag_r} nuevos de {_tot_r} registros remotos."
+            st.rerun()
         pend_rev_df = df_base_rep[
             (df_base_rep["Q"] < 0) & (df_base_rep["Estado_Reverso"] == "PENDIENTE_REVERSO")
         ] if not df_base_rep.empty else pd.DataFrame(columns=COLS_REP)
