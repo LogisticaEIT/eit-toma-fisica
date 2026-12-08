@@ -262,7 +262,7 @@ COLS_REP = [
     "Periodo", "ID_Tx", "Timestamp", "Correo_Usuario", "Ciudad", "Bodega",
     "Ubicacion", "COD_SKU", "ABCXYZ", "Q", "BOD/SKU", "Motivo", "Estado_Reverso",
     "LINEA DE INVENTARIO", "PROVEEDOR", "ALTERNO", "DESCRIPCIÓN", "UNIDAD",
-    "DIFERENCIA", "ESTADO", "COSTO UNITARIO", "COSTO TOTAL", "COSTO DIF", "QSA_Teorico",
+    "DIFERENCIA", "ESTADO", "Estado_Auditoria", "COSTO UNITARIO", "COSTO TOTAL", "COSTO DIF", "QSA_Teorico",
 ]
 
 COLS_LOG_UI = ["Timestamp", "Usuario", "Error_UI", "Enviado_GS"]
@@ -1445,6 +1445,7 @@ def prep_df(regs):
     df["ABCXYZ"] = df["ABCXYZ"].apply(norm_mayus_limpio)
     df["PROVEEDOR"] = df["PROVEEDOR"].apply(norm_mayus_limpio)
     df["ESTADO"] = df["ESTADO"].apply(norm_est)
+    df["Estado_Auditoria"] = df["Estado_Auditoria"].astype(str).str.strip().str.upper().replace({"NAN": "", "NONE": ""})
     for nc in ["Q", "QSA_Teorico", "DIFERENCIA"]:
         df[nc] = df[nc].apply(lambda x: num_es(x, max_abs=1e12))
     df["Estado_Reverso"] = [norm_estado_rev(er, qv) for er, qv in zip(df["Estado_Reverso"], df["Q"])]
@@ -2528,7 +2529,7 @@ if es_admin:
         if not df_rep.empty:
             st.download_button(
                 f"Exportar Excel ({len(df_rep)})",
-                data=excel_bytes(df_rep, nac_rows=[], muestreo=muestreo_rep),
+                data=excel_bytes((lambda d_c: ([marcar_huella_reportada(r.get("ID_Tx"), r.get("DIFERENCIA"), r.get("ESTADO")) for _, r in d_c.iterrows() if not d_c.empty], d_c)[1])(preparar_df_contable(df_rep, bloquear_pendientes=True)[0]), nac_rows=[], muestreo=muestreo_rep),
                 file_name=f"reporte_toma_fisica_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True,
