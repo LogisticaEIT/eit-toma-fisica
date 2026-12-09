@@ -2757,6 +2757,13 @@ with tab_op:
 
     st.caption("TEÓRICOS / LOTE DE TRABAJO")
     sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
+    with st.expander("Ver estados coloreados del lote", expanded=False):
+        for _it in opciones_combo:
+            _c,_fw=("#94A3B8","400")
+            if "SOBRANTE" in _it: _c,_fw=("#22C55E","800")
+            elif "FALTANTE" in _it: _c,_fw=("#EF4444","800")
+            elif "CUADRADO" in _it: _c,_fw=("#F8FAFC","800")
+            st.markdown("<div style='color:"+_c+";font-weight:"+_fw+";font-size:12px;line-height:1.4;'>"+_it+"</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:12px;margin:4px 0 8px 0;'><span style='color:#6C757D;'>[PENDIENTE]</span> &nbsp;|&nbsp; <strong style='color:#1E7E34;'>[AUD-DIF SOBRANTE]</strong> &nbsp;|&nbsp; <strong style='color:#800020;'>[AUD-DIF FALTANTE]</strong> &nbsp;|&nbsp; <strong style='color:#F8FAFC;'>[AUD-OK CUADRADO]</strong></div>", unsafe_allow_html=True)
     pre_sku = norm_mayus_limpio(sel_combo.split(" [")[0].split(" | ")[0]) if sel_combo != "-- SELECCIONE O ESCANEE SKU --" else ""
     _cb_prev_k = f"_last_cb_{bod_norm}_{cap_v}"
