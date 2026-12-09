@@ -2758,7 +2758,7 @@ with tab_op:
     st.caption("TEÓRICOS / LOTE DE TRABAJO")
     sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
     with st.expander("Ver estados coloreados del lote", expanded=False):
-        for _it in opciones_combo:
+        for _it in opts[1:]:
             _c,_fw=("#94A3B8","400")
             if "SOBRANTE" in _it: _c,_fw=("#22C55E","800")
             elif "FALTANTE" in _it: _c,_fw=("#EF4444","800")
