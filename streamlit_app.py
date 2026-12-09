@@ -954,12 +954,6 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr=""):
     consolidar_estado_sku_en_json(per_s, bod_s, sku_s, num_es(st_teo_k, max_abs=1e12))
     return True
 
-def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr=""):
-    return True
-
-def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr=""):
-    return True
-
 def consolidar_estado_sku_en_json(periodo_k, bod_k, sku_k, st_teo_k):
     per_s = str(periodo_k or "").strip()
     bod_s = norm_bod(bod_k)
@@ -3235,7 +3229,7 @@ if tab_dash is not None:
                     _parts = [x.strip() for x in _sel_cuar.split("|")]
                     _teo_val = float(_parts[3].split(":", 1)[1].strip()) if len(_parts) >= 4 else 0.0
                     if len(_parts) >= 3 and autorizar_diferencia_sku(_parts[0], _parts[1], _parts[2], _teo_val, admin_usr=usuario):
-                        st.success("Diferencia autorizada y consolidada.")
+                        st.markdown("<span style=color:#F5A623;font-weight:700>Diferencia autorizada y consolidada.</span>",unsafe_allow_html=True)
                         st.rerun()
         if pend_rev_df.empty:
             st.caption("No hay reversos pendientes de aprobación en este momento.")
