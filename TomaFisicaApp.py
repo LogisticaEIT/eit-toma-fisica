@@ -2804,13 +2804,11 @@ with tab_op:
             } catch (e) {}
           }
           function programarRepintado() {
-            aplicarNegrillaAuditado();
-            setTimeout(aplicarNegrillaAuditado, 30);
-            setTimeout(aplicarNegrillaAuditado, 120);
-            setTimeout(aplicarNegrillaAuditado, 300);
-          }
-          aplicarNegrillaAuditado();
-          const obs = new MutationObserver(aplicarNegrillaAuditado);
+            try {
+            const pDoc = window.parent.document;
+            ["pointerdown","mousedown","click","keyup"].forEach(ev => pDoc.addEventListener(ev, programarRepintado, true));
+          } catch (e) {}
+          aplicarNegrillaAuditado();          const obs = new MutationObserver(aplicarNegrillaAuditado);
           try { obs.observe(window.parent.document.body, { childList: true, subtree: true }); } catch (e) {}
         })();
         </script>
