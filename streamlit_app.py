@@ -2782,31 +2782,17 @@ with tab_op:
           function aplicarNegrillaAuditado() {
             try {
               const doc = window.parent.document;
-              const items = doc.querySelectorAll('li[role="option"], [data-baseweb="menu"] li, [data-baseweb="popover"] li, option');
+              const items = doc.querySelectorAll("li[role="option"], [data-baseweb="menu"] li, [data-baseweb="popover"] li, option");
               items.forEach(el => {
                 const txt = (el.textContent || "");
-                if (txt.includes("[AUDITADO]")) {
-                  el.style.fontWeight = "900";
-                  el.style.color = "#0F172A";
-                  el.querySelectorAll("span, div").forEach(ch => {
-                    ch.style.fontWeight = "900";
-                  });
-                }
-              });
-              const cells = doc.querySelectorAll("table td");
-              cells.forEach(td => {
-                const t = (td.textContent || "").trim();
-                if (t === "AUDITADO" || t.includes("[AUDITADO]")) {
-                  const tr = td.parentElement;
-                  if (tr && tr.tagName === "TR") {
-                    tr.style.fontWeight = "800";
-                    tr.querySelectorAll("td").forEach(c => { c.style.fontWeight = "800"; });
-                  }
-                  td.style.fontWeight = "900";
-                  td.style.color = "#065F46";
-                } else if (t === "PENDIENTE" || t.includes("[PENDIENTE]")) {
-                  td.style.fontWeight = "600";
-                  td.style.color = "#92400E";
+                let col = "", fw = "";
+                if (txt.includes("[PENDIENTE]")) { col = "#6C757D"; fw = "400"; }
+                else if (txt.includes("SOBRANTE")) { col = "#15803D"; fw = "800"; }
+                else if (txt.includes("FALTANTE")) { col = "#B91C1C"; fw = "800"; }
+                else if (txt.includes("CUADRADO")) { col = "#111111"; fw = "800"; }
+                if (col) {
+                  el.style.color = col; el.style.fontWeight = fw;
+                  el.querySelectorAll("span, div").forEach(ch => { ch.style.color = col; ch.style.fontWeight = fw; });
                 }
               });
             } catch (e) {}
