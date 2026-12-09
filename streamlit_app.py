@@ -2782,7 +2782,7 @@ with tab_op:
           function aplicarNegrillaAuditado() {
             try {
               const doc = window.parent.document;
-              const items = doc.querySelectorAll("li[role="option"], [data-baseweb="menu"] li, [data-baseweb="popover"] li, option");
+              const items = doc.querySelectorAll("[role="option"], li[role="option"], [data-baseweb="menu"] li, [data-baseweb="popover"] li, [data-baseweb="menu"] [role="option"], option");
               items.forEach(el => {
                 const txt = (el.textContent || "");
                 let col = "", fw = "";
@@ -2791,8 +2791,14 @@ with tab_op:
                 else if (txt.includes("FALTANTE")) { col = "#B91C1C"; fw = "800"; }
                 else if (txt.includes("CUADRADO")) { col = "#111111"; fw = "800"; }
                 if (col) {
-                  el.style.color = col; el.style.fontWeight = fw;
-                  el.querySelectorAll("span, div").forEach(ch => { ch.style.color = col; ch.style.fontWeight = fw; });
+                  el.style.setProperty("color", col, "important");
+                  el.style.setProperty("font-weight", fw, "important");
+                  el.style.setProperty("opacity", "1", "important");
+                  el.querySelectorAll("span, div, p").forEach(ch => {
+                    ch.style.setProperty("color", col, "important");
+                    ch.style.setProperty("font-weight", fw, "important");
+                    ch.style.setProperty("opacity", "1", "important");
+                  });
                 }
               });
             } catch (e) {}
@@ -3457,3 +3463,4 @@ if tab_exp is not None:
             render_tabla_segura(df_logs, COLS_LOG_UI, max_filas=40)
         else:
             st.info("Sin errores registrados en este momento.")
+
