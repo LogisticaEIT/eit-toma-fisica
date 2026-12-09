@@ -2757,7 +2757,7 @@ with tab_op:
 
     st.caption("TEÓRICOS / LOTE DE TRABAJO")
     sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
-    st.markdown("<div style='font-size:12px;margin:4px 0 8px 0;'><span style='color:#6C757D;'>[PENDIENTE]</span> &nbsp;|&nbsp; <strong style='color:#1E7E34;'>[AUD-DIF SOBRANTE]</strong> &nbsp;|&nbsp; <strong style='color:#800020;'>[AUD-DIF FALTANTE]</strong> &nbsp;|&nbsp; <strong style='color:#111111;'>[AUD-OK CUADRADO]</strong></div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:12px;margin:4px 0 8px 0;'><span style='color:#6C757D;'>[PENDIENTE]</span> &nbsp;|&nbsp; <strong style='color:#1E7E34;'>[AUD-DIF SOBRANTE]</strong> &nbsp;|&nbsp; <strong style='color:#800020;'>[AUD-DIF FALTANTE]</strong> &nbsp;|&nbsp; <strong style='color:#F8FAFC;'>[AUD-OK CUADRADO]</strong></div>", unsafe_allow_html=True)
     pre_sku = norm_mayus_limpio(sel_combo.split(" [")[0].split(" | ")[0]) if sel_combo != "-- SELECCIONE O ESCANEE SKU --" else ""
     _cb_prev_k = f"_last_cb_{bod_norm}_{cap_v}"
     _sku_inp_k = f"sku_{bod_norm}_{cap_v}"
@@ -2789,7 +2789,7 @@ with tab_op:
                 if (txt.includes("[PENDIENTE]")) { col = "#6C757D"; fw = "400"; }
                 else if (txt.includes("SOBRANTE")) { col = "#15803D"; fw = "800"; }
                 else if (txt.includes("FALTANTE")) { col = "#B91C1C"; fw = "800"; }
-                else if (txt.includes("CUADRADO")) { col = "#111111"; fw = "800"; }
+                else if (txt.includes("CUADRADO")) { col = "#F8FAFC"; fw = "800"; }
                 if (col) {
                   el.style.setProperty("color", col, "important");
                   el.style.setProperty("font-weight", fw, "important");
