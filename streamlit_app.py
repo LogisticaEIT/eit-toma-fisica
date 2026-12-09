@@ -2764,7 +2764,6 @@ with tab_op:
         elif "FALTANTE" in _it: _c,_fw=("#EF4444","800")
         elif "CUADRADO" in _it: _c,_fw=("#F8FAFC","800")
         elif "[AUD-" in _it: _fw="800"
-        elif "[AUD-" in _it: _fw="800"
         _rh.append("<div style='color:"+_c+";font-weight:"+_fw+";font-size:12px;line-height:1.45;padding:1px 4px;'>"+_it+"</div>")
     st.markdown("<div style='max-height:170px;overflow-y:auto;background:#0F172A;border:1px solid #334155;border-radius:6px;padding:6px 8px;margin:4px 0;'>"+" ".join(_rh)+"</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:12px;margin:4px 0 8px 0;'><span style='color:#6C757D;'>[PENDIENTE]</span> &nbsp;|&nbsp; <strong style='color:#1E7E34;'>[AUD-DIF SOBRANTE]</strong> &nbsp;|&nbsp; <strong style='color:#800020;'>[AUD-DIF FALTANTE]</strong> &nbsp;|&nbsp; <strong style='color:#F8FAFC;'>[AUD-OK CUADRADO]</strong></div>", unsafe_allow_html=True)
