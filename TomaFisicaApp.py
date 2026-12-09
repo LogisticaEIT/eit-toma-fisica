@@ -2757,6 +2757,7 @@ with tab_op:
 
     st.caption("TEÓRICOS / LOTE DE TRABAJO")
     sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
+    st.markdown("<div style='font-size:12px;margin:4px 0 8px 0;'><span style='color:#6C757D;'>[PENDIENTE]</span> &nbsp;|&nbsp; <strong style='color:#1E7E34;'>[AUD-DIF SOBRANTE]</strong> &nbsp;|&nbsp; <strong style='color:#800020;'>[AUD-DIF FALTANTE]</strong> &nbsp;|&nbsp; <strong style='color:#111111;'>[AUD-OK CUADRADO]</strong></div>", unsafe_allow_html=True)
     pre_sku = norm_mayus_limpio(sel_combo.split(" [")[0].split(" | ")[0]) if sel_combo != "-- SELECCIONE O ESCANEE SKU --" else ""
     _cb_prev_k = f"_last_cb_{bod_norm}_{cap_v}"
     _sku_inp_k = f"sku_{bod_norm}_{cap_v}"
