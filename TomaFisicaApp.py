@@ -2355,6 +2355,8 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     st.caption("Muestreo Diario ABCXYZ (Lotes)")
     tam_lote = st.number_input("SKUs por lote diario:", min_value=10, max_value=1000, value=int(st.session_state.get("tamano_lote_dia", 100)), step=10, key="tam_lote_in")
     st.session_state["tamano_lote_dia"] = int(tam_lote)
+    if st.session_state.pop("_sync_lote_idx_in", False):
+        st.session_state["lote_idx_in"] = max(1, min(200, int(st.session_state.get("lote_dia_idx", 1))))
     lote_idx = st.number_input("Lote diario #:", min_value=1, max_value=200, value=int(st.session_state.get("lote_dia_idx", 1)), step=1, key="lote_idx_in")
     st.session_state["lote_dia_idx"] = int(lote_idx)
 
@@ -2718,14 +2720,14 @@ with tab_op:
     if _b1.button("Siguiente →", use_container_width=True, key=f"btn_sig_lote_{bod_norm}_{cap_v}"):
         _nxt_l = (int(lote_sel) % total_lotes_seg) + 1
         st.session_state["lote_dia_idx"] = _nxt_l
-        st.session_state["lote_idx_in"] = _nxt_l
+        st.session_state["_sync_lote_idx_in"] = True
         st.session_state["sku_pend_scan"] = ""
         st.session_state["scan_confirmado_cant"] = False
         st.rerun()
     if _b2.button("Nuevo lote", use_container_width=True, key=f"btn_nuevo_lote_{bod_norm}_{cap_v}"):
         _nuevo_l = 1 if int(lote_sel) >= total_lotes_seg else int(lote_sel) + 1
         st.session_state["lote_dia_idx"] = _nuevo_l
-        st.session_state["lote_idx_in"] = _nuevo_l
+        st.session_state["_sync_lote_idx_in"] = True
         st.session_state["cap_v"] = int(st.session_state.get("cap_v", 0)) + 1
         st.session_state["sku_pend_scan"] = ""
         st.session_state["scan_confirmado_cant"] = False
@@ -2740,10 +2742,19 @@ with tab_op:
         f"Auditados: **{aud_bod_cnt}** | Pendientes: **{pend_bod_cnt}** | Universo Bodega: **{len(skus_base)}**"
     )
 
-    opts = ["-- SELECCIONE O ESCANEE SKU --"] + [
-        f"{s} [{mapa_abcxyz.get(s, {}).get('ABCXYZ', 'CZ')}] | {'[AUDITADO]' if _sku_es_auditado(s, ya_aud) else '[PENDIENTE]'} {desc_map.get(s, '')}"
-        for s in skus_unicos
-    ]
+    _em={}
+    for _r in (regs_respaldo_all or []):
+     if norm_bod(_r.get("Bodega","")).lstrip("0")==_b_cmp and es_computable_en_consolidado(_r):
+      _k=norm_mayus_limpio(_r.get("COD_SKU",""));
+      if _k: _em[_k]=norm_est(_r.get("ESTADO",""))
+    def _ec(v):
+     n=norm_mayus_limpio(v);sp=n.split("-",1)[1].strip() if "-" in n else n;return _em.get(n) or _em.get(sp) or ""
+    skus_unicos=sorted(skus_unicos,key=lambda v:0 if not _sku_es_auditado(v,ya_aud) else (2 if _ec(v)=="CUADRADO (OK)" else 1))
+    def _tc(v):
+     if not _sku_es_auditado(v,ya_aud):return "[PENDIENTE]"
+     e=_ec(v);return "[AUD-OK CUADRADO]" if e=="CUADRADO (OK)" else f"[AUD-DIF {e or 'DIF'}]"
+    opts=['-- SELECCIONE O ESCANEE SKU --']+[f"{s} [{mapa_abcxyz.get(s,{}).get('ABCXYZ','CZ')} ] | {_tc(s)} {desc_map.get(s,'')}" for s in skus_unicos]
+
     st.caption("TEÓRICOS / LOTE DE TRABAJO")
     sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
     pre_sku = norm_mayus_limpio(sel_combo.split(" [")[0].split(" | ")[0]) if sel_combo != "-- SELECCIONE O ESCANEE SKU --" else ""
