@@ -1360,7 +1360,7 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         txt = (r.text or "").strip()
         try: _j = r.json()
         except Exception: _j = None
-        ok = (r.status_code == 200) and isinstance(_j, dict) and (_j.get('ok') is True)
+        ok = (r.status_code == 200) and isinstance(_j, dict) and (_j.get('ok') is True or str(_j.get('result','')).lower()=='success' or 'xito' in str(_j.get('resultado','')).lower())
         if ok and tx_env:
             conocidos.add(tx_env)
             marcar_enviado(tx_env)
