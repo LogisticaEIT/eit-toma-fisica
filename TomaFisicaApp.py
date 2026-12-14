@@ -1367,7 +1367,8 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             leer_gs.clear()
         elif not ok:
             log_err(f"GS post HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
-        return ok, ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")), tx_env
+        _est = ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")) if ok else "error_gs"
+        return ok, _est, tx_env
     except Exception as e:
         log_err(f"GS post exc: {e}", origen="GS_POST")
         return False, "error", tx_env
