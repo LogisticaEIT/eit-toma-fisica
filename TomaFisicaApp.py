@@ -913,7 +913,7 @@ def _recalcular_lista_sku(lst, per_s, bod_s, sku_s, st_teo_k):
                     r["ESTADO"] = "CUADRADO (OK)"
                     r["Estado_Auditoria"] = "CUADRADO (OK)"
                 elif _aut_prev:
-                    r["ESTADO"] = est_consol
+                    r["ESTADO"] = "AUTORIZADO"
                     r["Estado_Auditoria"] = "AUTORIZADO"
                 else:
                     r["ESTADO"] = est_consol
@@ -925,34 +925,56 @@ def _recalcular_lista_sku(lst, per_s, bod_s, sku_s, st_teo_k):
     return camb, q_comp, dif_consol, est_consol
 
 
-def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr=""):
+def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pin_ingresado=""):
     per_s = str(periodo_k or "").strip()
     bod_s = norm_bod(bod_k)
     sku_s = norm_mayus_limpio(sku_k)
     if not per_s or not bod_s or not sku_s:
-        return False
-    nota = f"[DIF_AUTORIZADA por {admin_usr} {datetime.now().strftime('%Y-%m-%d %H:%M')}]"
-    def _marcar(lst):
-        toc = False
+        return False, "Clave incompleta"
+    pin_act = normalizar_pin_4d(st.session_state.get("pin_reverso_act", "7031"))
+    pin_l = str(pin_ingresado or "").strip()
+    if not (pin_l.isdigit() and len(pin_l) == 4 and normalizar_pin_4d(pin_l, defecto="") == pin_act):
+        return False, "PIN inválido (4 dígitos)"
+    usr_f = str(admin_usr or st.session_state.get("usr_act", "") or "admin").strip()
+    nota = f"[DIF_AUTORIZADA por {usr_f} PIN_{pin_act} {datetime.now().strftime('%Y-%m-%d %H:%M')}]"
+
+    def _m(lst):
+        t = False
         for r in lst:
-            if str(r.get("Periodo", "")).strip() == per_s and norm_bod(r.get("Bodega", "")) == bod_s and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s:
+            if (
+                str(r.get("Periodo", "")).strip() == per_s
+                and norm_bod(r.get("Bodega", "")) == bod_s
+                and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
+            ):
                 r["Estado_Auditoria"] = "AUTORIZADO"
-                m_prev = str(r.get("Motivo", "")).strip()
-                if nota not in m_prev:
-                    r["Motivo"] = f"{m_prev} {nota}".strip()
-                toc = True
-        return toc
+                mp = str(r.get("Motivo", "") or "").strip()
+                if nota not in mp:
+                    r["Motivo"] = f"{mp} {nota}".strip()
+                t = True
+        return t
+
     if isinstance(st.session_state.get("mem_regs"), list):
-        _marcar(st.session_state["mem_regs"])
+        _m(st.session_state["mem_regs"])
     try:
         if os.path.exists(json_path):
             d = json.load(open(json_path, encoding="utf-8"))
-            if isinstance(d, list) and _marcar(d):
+            if isinstance(d, list) and _m(d):
                 json.dump(d, open(json_path, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
     except Exception:
         pass
+
     consolidar_estado_sku_en_json(per_s, bod_s, sku_s, num_es(st_teo_k, max_abs=1e12))
-    return True
+    _src_list = st.session_state.get("mem_regs") if isinstance(st.session_state.get("mem_regs"), list) and len(st.session_state.get("mem_regs"))  else (d if "d" in locals() and isinstance(d, list) else [])
+    act = [
+        dict(r)
+        for r in _src_list
+        if str(r.get("Periodo", "")).strip() == per_s
+        and norm_bod(r.get("Bodega", "")) == bod_s
+        and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
+    ]
+    ok_n = sum(1 for rg in act if enviar_gs(rg, modo_dup="sobreescribir")[0])
+    return True, f"Autorizado y enviado a GS ({ok_n}/{len(act)}) por {usr_f}"
+
 
 def consolidar_estado_sku_en_json(periodo_k, bod_k, sku_k, st_teo_k):
     per_s = str(periodo_k or "").strip()
@@ -1291,7 +1313,40 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             return True, "omitido", tx
         if modo_dup == "duplicar":
             tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
-    _fila_gs = armar_payload_gs(reg, tx_env)
+    _fila_lista = armar_payload_gs(reg, tx_env)
+    _base_map = {col: (_fila_lista[i] if i < len(_fila_lista) else "") for i, col in enumerate(COLS_REP)}
+    bod_n = norm_bod(reg.get("Bodega", ""))
+    sku_n = norm_mayus_limpio(reg.get("COD_SKU", ""))
+    mot_final = _base_map.get("Motivo") or str(reg.get("Motivo", "") or "").strip()
+    est_final = norm_est(reg.get("ESTADO", "") or _base_map.get("ESTADO", ""))
+    aud_final = str(reg.get("Estado_Auditoria", "") or "").strip()
+    _fila_gs = {
+        "Periodo": reg.get("Periodo", ""),
+        "ID_TxATI": tx_env,
+        "ID_Tx": tx_env,
+        "id_tx": tx_env,
+        "Timestamp": reg.get("Timestamp", ""),
+        "Correo_Usuario": reg.get("Correo_Usuario", ""),
+        "Ciudad": reg.get("Ciudad", ""),
+        "Bodega": fmt_txt(bod_n),
+        "Ubicacion": norm_mayus_limpio(reg.get("Ubicacion", "")),
+        "COD_SKU": fmt_txt(sku_n),
+        "Q": num_es(reg.get("Q", 0)),
+        "BOD/SKU": f"{bod_n}-{sku_n}",
+        "Motivo de Reverso": mot_final,
+        "LÍNEA DE INVENTARIO": reg.get("LINEA DE INVENTARIO", ""),
+        "PROVEEDOR": norm_mayus_limpio(reg.get("PROVEEDOR", "")),
+        "ALTERNO": fmt_txt(reg.get("ALTERNO", "")),
+        "DESCRIPCIÓN": reg.get("DESCRIPCIÓN", ""),
+        "UNIDAD": reg.get("UNIDAD", ""),
+        "DIFERENCIA": num_es(reg.get("DIFERENCIA", 0)),
+        "ESTADO": est_final,
+        "COSTO UNITARIO": limpiar_costo_unit(reg.get("COSTO UNITARIO", 0)),
+        "COSTO TOTAL": num_es(reg.get("COSTO TOTAL", 0), max_abs=1e11),
+        "COSTO DIF.": num_es(reg.get("COSTO DIF", 0), max_abs=1e11),
+        "QSA_Teorico": num_es(reg.get("QSA_Teorico", 0)),
+        "TM-MICRO": aud_final or est_final,
+    }
     payload = {"accion": "sobreescribir", "modo_dup": modo_dup, "id_tx": tx_env, "row": _fila_gs} if modo_dup == "sobreescribir" else _fila_gs
     try:
         r = requests.post(
@@ -1303,7 +1358,9 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             allow_redirects=True,
         )
         txt = (r.text or "").strip()
-        ok = (r.status_code == 200) and ("error" not in txt.lower())
+        try: _j = r.json()
+        except Exception: _j = None
+        ok = (r.status_code == 200) and isinstance(_j, dict) and (_j.get('ok') is True)
         if ok and tx_env:
             conocidos.add(tx_env)
             marcar_enviado(tx_env)
@@ -2661,9 +2718,11 @@ with tab_op:
     _ym = periodo_act[:7] if len(periodo_act) >= 7 else periodo_act
     _b_cmp = bod_norm.lstrip("0")
     ya_aud = {
-        norm_mayus_limpio(r.get("COD_SKU", ""))
+        tok
         for r in regs_respaldo_all
         if (not str(r.get("Periodo", "")).strip() or str(r.get("Periodo", "")).strip() == periodo_act or (_ym and _ym in str(r.get("Periodo", "")).strip()) or True) and norm_bod(r.get("Bodega", "")).lstrip("0") == _b_cmp and es_computable_en_consolidado(r) and norm_est(r.get("ESTADO", "")) in {"CUADRADO (OK)", "SOBRANTE", "FALTANTE"}
+        for tok in (norm_mayus_limpio(r.get("COD_SKU", "")), norm_mayus_limpio(r.get("COD_SKU", "")).split("-", 1)[1].strip() if "-" in norm_mayus_limpio(r.get("COD_SKU", "")) else "")
+        if tok
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
@@ -3236,18 +3295,33 @@ if tab_dash is not None:
             (df_base_rep["Q"] < 0) & (df_base_rep["Estado_Reverso"] == "PENDIENTE_REVERSO")
         ] if not df_base_rep.empty else pd.DataFrame(columns=COLS_REP)
         if es_admin and not df_base_rep.empty and "Estado_Auditoria" in df_base_rep.columns:
-            _cuar_df = df_base_rep[df_base_rep["Estado_Auditoria"] == "POR AUTORIZAR (CUARENTENA)"]
+            _cuar_df = df_base_rep[(df_base_rep["Estado_Auditoria"] == "POR AUTORIZAR (CUARENTENA)") & (df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0))]
             if not _cuar_df.empty:
-                st.markdown("#### Autorización de Diferencias en Cuarentena (Sobrantes y Faltantes)")
-                render_tabla_segura(_cuar_df.iloc[::-1], [col for col in ["Periodo", "Bodega", "COD_SKU", "DESCRIPCIÓN", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Estado_Auditoria", "COSTO DIF"] if col in _cuar_df.columns], max_filas=25)
-                _opts_cuar = list(dict.fromkeys([f"{str(r.get('Periodo','')).strip()} | {norm_bod(r.get('Bodega',''))} | {norm_mayus_limpio(r.get('COD_SKU',''))} | Teo:{num_es(r.get('QSA_Teorico',0))} | Dif:{num_es(r.get('DIFERENCIA',0))}" for _, r in _cuar_df.iterrows()]))
-                _sel_cuar = st.selectbox("Seleccionar SKU con diferencia en cuarentena:", _opts_cuar, key="sel_cuar_admin")
+                st.markdown("#### Autorizacion de Diferencias (Sobrantes y Faltantes)")
+                _opts_cuar = list(dict.fromkeys([f"{str(r.get('Periodo','')).strip()} | {norm_bod(r.get('Bodega',''))} | {norm_mayus_limpio(r.get('COD_SKU',''))} | Teo:{num_es(r.get('QSA_Teorico',0))} | Dif:{num_es(r.get('DIFERENCIA',0))} | TX:{str(r.get('ID_Tx','')).strip()}" for _, r in _cuar_df.iterrows()]))
+                _sel_cuar = st.selectbox("Seleccionar SKU con diferencia pendiente de autorizacion:", _opts_cuar, key="sel_cuar_admin")
+                _pin_dif = st.text_input("PIN Autorización Diferencia (4 dígitos):", type="password", max_chars=4, key="pin_dif_cuar_in").strip()
                 if st.button("Autorizar Diferencia Seleccionada", key="btn_aut_cuar"):
                     _parts = [x.strip() for x in _sel_cuar.split("|")]
                     _teo_val = float(_parts[3].split(":", 1)[1].strip()) if len(_parts) >= 4 else 0.0
-                    if len(_parts) >= 3 and autorizar_diferencia_sku(_parts[0], _parts[1], _parts[2], _teo_val, admin_usr=usuario):
-                        st.markdown("<span style=color:#F5A623;font-weight:700>Diferencia autorizada y consolidada.</span>",unsafe_allow_html=True)
-                        st.rerun()
+                    if len(_parts) >= 3:
+                        _ok_d, _msg_d = autorizar_diferencia_sku(
+                            _parts[0],
+                            _parts[1],
+                            _parts[2],
+                            _teo_val,
+                            admin_usr=usuario,
+                            pin_ingresado=_pin_dif,
+                        )
+                        if _ok_d:
+                            st.session_state["ultimo_tx_resumen"] = f"<b>Diferencia autorizada:</b> {_msg_d}"
+                            st.session_state["aviso_aut_cuar"] = _msg_d
+                            st.rerun()
+                        else:
+                            st.error(_msg_d)
+                if st.session_state.get("aviso_aut_cuar"):
+                    st.markdown(f"<div style='background:#14532D;color:#FFFFFF;border:1px solid #4ADE80;padding:10px 14px;border-radius:6px;font-weight:600;'>{html.escape(str(st.session_state.get('aviso_aut_cuar','')))}</div>", unsafe_allow_html=True)
+                render_tabla_segura(_cuar_df.iloc[::-1], [col for col in ["Periodo", "Bodega", "COD_SKU", "DESCRIPCIÓN", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Estado_Auditoria", "COSTO DIF"] if col in _cuar_df.columns], max_filas=25)
         if pend_rev_df.empty:
             st.caption("No hay reversos pendientes de aprobación en este momento.")
         else:
