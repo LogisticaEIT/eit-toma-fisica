@@ -2520,7 +2520,7 @@ fecha_pivot = fecha_arch(pivot_path)
 
 if es_admin:
     with st.sidebar.expander('4. Sincronizar, CSV/Excel '+amp+' Memoria', expanded=True):
-        st.caption(f'Fuentes: NAC ({fecha_nac}) '+pipe+' PIVOT ({fecha_pivot})')
+        st.caption(f"Fuentes: NAC ({fecha_nac}) | PIVOT ({fecha_pivot})")
         if st.button('Sincronizar datos fuente', use_container_width=True, key='btn_sync_fuentes'):
             _ag_gs, _tot_gs = sincronizar_gs_a_json(forzar_refresco=True); cargar_pivot.clear(); cargar_nac.clear(); cargar_fuente_gs_externa.clear()
             st.session_state["ultimo_tx_resumen"] = f"<b>Sync GS -> JSON:</b> {_ag_gs} nuevos de {_tot_gs} registros remotos."; st.rerun()
