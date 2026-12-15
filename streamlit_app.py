@@ -1313,40 +1313,7 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             return True, "omitido", tx
         if modo_dup == "duplicar":
             tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
-    _fila_lista = armar_payload_gs(reg, tx_env)
-    _base_map = {col: (_fila_lista[i] if i < len(_fila_lista) else "") for i, col in enumerate(COLS_REP)}
-    bod_n = norm_bod(reg.get("Bodega", ""))
-    sku_n = norm_mayus_limpio(reg.get("COD_SKU", ""))
-    mot_final = _base_map.get("Motivo") or str(reg.get("Motivo", "") or "").strip()
-    est_final = norm_est(reg.get("ESTADO", "") or _base_map.get("ESTADO", ""))
-    aud_final = str(reg.get("Estado_Auditoria", "") or "").strip()
-    _fila_gs = {
-        "Periodo": reg.get("Periodo", ""),
-        "ID_TxATI": tx_env,
-        "ID_Tx": tx_env,
-        "id_tx": tx_env,
-        "Timestamp": reg.get("Timestamp", ""),
-        "Correo_Usuario": reg.get("Correo_Usuario", ""),
-        "Ciudad": reg.get("Ciudad", ""),
-        "Bodega": fmt_txt(bod_n),
-        "Ubicacion": norm_mayus_limpio(reg.get("Ubicacion", "")),
-        "COD_SKU": fmt_txt(sku_n),
-        "Q": num_es(reg.get("Q", 0)),
-        "BOD/SKU": f"{bod_n}-{sku_n}",
-        "Motivo de Reverso": mot_final,
-        "LÍNEA DE INVENTARIO": reg.get("LINEA DE INVENTARIO", ""),
-        "PROVEEDOR": norm_mayus_limpio(reg.get("PROVEEDOR", "")),
-        "ALTERNO": fmt_txt(reg.get("ALTERNO", "")),
-        "DESCRIPCIÓN": reg.get("DESCRIPCIÓN", ""),
-        "UNIDAD": reg.get("UNIDAD", ""),
-        "DIFERENCIA": num_es(reg.get("DIFERENCIA", 0)),
-        "ESTADO": est_final,
-        "COSTO UNITARIO": limpiar_costo_unit(reg.get("COSTO UNITARIO", 0)),
-        "COSTO TOTAL": num_es(reg.get("COSTO TOTAL", 0), max_abs=1e11),
-        "COSTO DIF.": num_es(reg.get("COSTO DIF", 0), max_abs=1e11),
-        "QSA_Teorico": num_es(reg.get("QSA_Teorico", 0)),
-        "TM-MICRO": aud_final or est_final,
-    }
+    _fila_gs = armar_payload_gs(reg, tx_env)
     payload = {"accion": "sobreescribir", "modo_dup": modo_dup, "id_tx": tx_env, "row": _fila_gs} if modo_dup == "sobreescribir" else _fila_gs
     try:
         r = requests.post(
@@ -1358,17 +1325,14 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             allow_redirects=True,
         )
         txt = (r.text or "").strip()
-        try: _j = r.json()
-        except Exception: _j = None
-        ok = (r.status_code == 200) and isinstance(_j, dict) and (_j.get('ok') is True or str(_j.get('result','')).lower()=='success' or 'xito' in str(_j.get('resultado','')).lower())
+        ok = (r.status_code == 200) and ("error" not in txt.lower())
         if ok and tx_env:
             conocidos.add(tx_env)
             marcar_enviado(tx_env)
             leer_gs.clear()
         elif not ok:
             log_err(f"GS post HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
-        _est = ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")) if ok else "error_gs"
-        return ok, _est, tx_env
+        return ok, ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")), tx_env
     except Exception as e:
         log_err(f"GS post exc: {e}", origen="GS_POST")
         return False, "error", tx_env
@@ -2555,43 +2519,24 @@ fecha_nac = fecha_arch(nac_path)
 fecha_pivot = fecha_arch(pivot_path)
 
 if es_admin:
-    with st.sidebar.expander("4. Sincronizar, CSV/Excel & Memoria", expanded=True):
-        st.session_state["fuente_gs_url"] = st.text_input(
-            "URL Catálogo / NAC (CSV/JSON):",
-            value=st.session_state.get("fuente_gs_url", ""),
-            placeholder="https://...",
-            key="fuente_gs_url_in",
-        ).strip()
-        up_nac = st.file_uploader("Cargar NAC / Facturación (CSV o XLSX):", type=["csv", "xlsx", "xlsm"], key="up_nac_csv_xlsx")
-        up_piv = st.file_uploader("Cargar Maestro / PIVOT (CSV o XLSX/XLSM):", type=["csv", "xlsx", "xlsm"], key="up_piv_csv_xlsx")
-        st.caption(
-            f"Fuentes locales: **NAC.xlsx** (`{fecha_nac}`) y **PRODUCTO - PIVOT.xlsm** (`{fecha_pivot}`) "
-            "o CSV/XLSX cargados / URL externa; con respaldo automático de Google Sheets e historial."
-        )
-        if st.button("Sincronizar datos fuente", use_container_width=True, key="btn_sync_fuentes"):
-            _ag_gs, _tot_gs = sincronizar_gs_a_json(forzar_refresco=True)
-            cargar_pivot.clear()
-            cargar_nac.clear()
-            cargar_fuente_gs_externa.clear()
-            st.session_state["ultimo_tx_resumen"] = f"<b>Sync GS -> JSON:</b> {_ag_gs} nuevos de {_tot_gs} registros remotos."
-            st.rerun()
-
-        if st.button("Dejar memoria y JSON en 0", use_container_width=True, key="btn_reset_cero_admin"):
-            resetear_memoria_y_json_cero()
-            st.rerun()
-
+    with st.sidebar.expander('4. Sincronizar, CSV/Excel '+amp+' Memoria', expanded=True):
+        st.caption(f'Fuentes: NAC ({fecha_nac}) '+pipe+' PIVOT ({fecha_pivot})')
+        if st.button('Sincronizar datos fuente', use_container_width=True, key='btn_sync_fuentes'):
+            _ag_gs, _tot_gs = sincronizar_gs_a_json(forzar_refresco=True); cargar_pivot.clear(); cargar_nac.clear(); cargar_fuente_gs_externa.clear()
+            st.session_state["ultimo_tx_resumen"] = f"<b>Sync GS -> JSON:</b> {_ag_gs} nuevos de {_tot_gs} registros remotos."; st.rerun()
+        if st.button('Dejar memoria y JSON en 0', use_container_width=True, key='btn_reset_cero_admin'): resetear_memoria_y_json_cero(); st.rerun()
+        with st.expander('Contingencia: carga manual', expanded=False):
+            st.session_state['fuente_gs_url'] = st.text_input('URL Catalogo / NAC (CSV/JSON):', value=st.session_state.get('fuente_gs_url', ''), placeholder='https://...', key='fuente_gs_url_in').strip()
+            up_nac = st.file_uploader('Cargar NAC / Facturacion (CSV o XLSX):', type=['csv','xlsx','xlsm'], key='up_nac_csv_xlsx')
+            up_piv = st.file_uploader('Cargar Maestro / PIVOT (CSV o XLSX/XLSM):', type=['csv','xlsx','xlsm'], key='up_piv_csv_xlsx')
         if not df_rep.empty:
-            st.download_button(
-                f"Exportar Excel ({len(df_rep)})",
-                data=excel_bytes((lambda d_c: ([marcar_huella_reportada(r.get("ID_Tx"), r.get("DIFERENCIA"), r.get("ESTADO")) for _, r in d_c.iterrows() if not d_c.empty], d_c)[1])(preparar_df_contable(df_rep, bloquear_pendientes=True)[0]), nac_rows=[], muestreo=muestreo_rep),
-                file_name=f"reporte_toma_fisica_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
-                key="btn_dl_side",
-            )
-else:
-    up_nac = None
-    up_piv = None
+            try:
+                _df_c, _ = preparar_df_contable(df_rep, bloquear_pendientes=True); _xls = excel_bytes(_df_c, nac_rows=[], muestreo=muestreo_rep)
+                for _, _r in _df_c.iterrows():
+                    if not _df_c.empty: marcar_huella_reportada(_r.get('ID_Tx'), _r.get('DIFERENCIA'), _r.get('ESTADO'))
+                st.download_button(f'Exportar Excel ({len(df_rep)})', data=_xls, file_name=f'reporte_toma_fisica_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_side')
+            except Exception as _exc_xls: st.warning(f'Exportacion Excel pausada por contingencia: {_exc_xls}')
+else: up_nac = None; up_piv = None
 
 
 def _cargar_archivo_flexible(up_file, es_nac=False):
@@ -2719,11 +2664,9 @@ with tab_op:
     _ym = periodo_act[:7] if len(periodo_act) >= 7 else periodo_act
     _b_cmp = bod_norm.lstrip("0")
     ya_aud = {
-        tok
+        norm_mayus_limpio(r.get("COD_SKU", ""))
         for r in regs_respaldo_all
         if (not str(r.get("Periodo", "")).strip() or str(r.get("Periodo", "")).strip() == periodo_act or (_ym and _ym in str(r.get("Periodo", "")).strip()) or True) and norm_bod(r.get("Bodega", "")).lstrip("0") == _b_cmp and es_computable_en_consolidado(r) and norm_est(r.get("ESTADO", "")) in {"CUADRADO (OK)", "SOBRANTE", "FALTANTE"}
-        for tok in (norm_mayus_limpio(r.get("COD_SKU", "")), norm_mayus_limpio(r.get("COD_SKU", "")).split("-", 1)[1].strip() if "-" in norm_mayus_limpio(r.get("COD_SKU", "")) else "")
-        if tok
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
@@ -3551,5 +3494,3 @@ if tab_exp is not None:
             render_tabla_segura(df_logs, COLS_LOG_UI, max_filas=40)
         else:
             st.info("Sin errores registrados en este momento.")
-
-
