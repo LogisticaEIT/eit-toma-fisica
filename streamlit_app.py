@@ -24,7 +24,7 @@ def ahora_ec(): return datetime.now(TZ_EC).replace(tzinfo=None)
 try:
     import openpyxl
 except ImportError:
-    import openpyxl
+    openpyxl = None
 try:
     from openpyxl.styles import Font, PatternFill, Alignment
 except ImportError:
@@ -765,7 +765,7 @@ def registrar_log(detalle, origen="APP", usuario=""):
         return
     if "InsecureRequestWarning" in det_s or "Chart fallback" in det_s:
         return
-    now_s = ahora_ec().strftime("%Y-%m-%d %H:%M:%S")
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     usr_s = str(usuario or st.session_state.get("usr_act", "sistema")).strip().lower()
     err_texto = f"[{str(origen or 'APP').upper()}] {det_s[:280]}"
     item = {"Timestamp": now_s, "Usuario": usr_s, "Error_UI": err_texto, "Enviado_GS": "NO"}
@@ -787,7 +787,7 @@ def enviar_logs_a_gs(logs_pendientes):
     intentos = 0
     for lg in logs_pendientes:
         intentos += 1
-        ts_v = str(lg.get("Timestamp", ahora_ec().strftime("%Y-%m-%d %H:%M:%S")))
+        ts_v = str(lg.get("Timestamp", datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
         usr_v = str(lg.get("Usuario", "sistema")).strip().lower()
         err_v = str(lg.get("Error_UI", "")).strip()
         payload_log = {
@@ -936,7 +936,7 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
     if not (pin_l.isdigit() and len(pin_l) == 4 and normalizar_pin_4d(pin_l, defecto="") == pin_act):
         return False, "PIN inválido (4 dígitos)"
     usr_f = str(admin_usr or st.session_state.get("usr_act", "") or "admin").strip()
-    nota = f"[DIF_AUTORIZADA por {usr_f} PIN_{pin_act} {ahora_ec().strftime('%Y-%m-%d %H:%M')}]"
+    nota = f"[DIF_AUTORIZADA por {usr_f} PIN_{pin_act} {datetime.now().strftime('%Y-%m-%d %H:%M')}]"
 
     def _m(lst):
         t = False
@@ -946,7 +946,6 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
                 and norm_bod(r.get("Bodega", "")) == bod_s
                 and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
             ):
-                r["ESTADO"] = "AUTORIZADO"
                 r["Estado_Auditoria"] = "AUTORIZADO"
                 mp = str(r.get("Motivo", "") or "").strip()
                 if nota not in mp:
@@ -1017,7 +1016,7 @@ def resolver_reverso_pendiente(tx_id, aprobar=True, admin_usr=""):
                 r["Estado_Reverso"] = nuevo_est_rev
                 r["ESTADO"] = "CUADRADO (OK)" if aprobar else "REVERSO_RECHAZADO"
                 mot_prev = str(r.get("Motivo", "")).strip()
-                nota = f"[REV {nuevo_est_rev} por {admin_usr} {ahora_ec().strftime('%Y-%m-%d %H:%M')}]"
+                nota = f"[REV {nuevo_est_rev} por {admin_usr} {datetime.now().strftime('%Y-%m-%d %H:%M')}]"
                 if nota not in mot_prev:
                     r["Motivo"] = f"{mot_prev} {nota}".strip()
                 reg_afectado = dict(r)
@@ -1148,7 +1147,7 @@ def leer_gs():
     out = []
     try:
         r = requests.get(
-            f"{WEB_APP_URL}?action=list&_={int(ahora_ec().timestamp() // 60)}",
+            f"{WEB_APP_URL}?action=list&_={int(datetime.now().timestamp() // 60)}",
             headers={"User-Agent": "Mozilla/5.0"},
             verify=False,
             timeout=10,
@@ -1162,10 +1161,6 @@ def leer_gs():
                 for it in filas:
                     if isinstance(it, dict):
                         d = {c: it.get(c, it.get("Q(SA) TEÓRICO", it.get("Q(SA) TEORICO", ""))) for c in COLS_REP}
-                        if not str(d.get("Motivo", "")).strip(): d["Motivo"] = str(it.get("Motivo de Reverso", "")).strip()
-                        _ea = str(d.get("Estado_Auditoria") or it.get("TM-MICRO") or "").strip()
-                        if not _ea and (str(d.get("ESTADO", "")).strip().upper() == "AUTORIZADO" or "[DIF_AUTORIZADA" in str(d.get("Motivo", "")).upper()): _ea = "AUTORIZADO"
-                        d["Estado_Auditoria"] = _ea
                         if d.get("ID_Tx") or d.get("COD_SKU"):
                             out.append(d)
                     elif isinstance(it, list) and len(it) >= 8 and str(it[0]).strip().lower() not in ["periodo", "fecha"]:
@@ -1302,36 +1297,11 @@ def armar_payload_gs(reg, tx_id):
         reg.get("LINEA DE INVENTARIO", ""), norm_mayus_limpio(reg.get("PROVEEDOR", "")), fmt_txt(reg.get("ALTERNO", "")),
         reg.get("DESCRIPCIÓN", ""), reg.get("UNIDAD", ""), dif_v, est_v,
         cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)),
-        str(reg.get("Estado_Auditoria") or reg.get("TM-MICRO") or est_v).strip(),
     ]
 
 
-PENDIENTES_GS_PATH = "pendientes_gs.json"
-def _cargar_cola_gs():
-    import json, os
-    return json.load(open(PENDIENTES_GS_PATH,"r",encoding="utf-8")) if os.path.exists(PENDIENTES_GS_PATH) else []
-def _guardar_cola_gs(lst):
-    import json
-    json.dump(lst, open(PENDIENTES_GS_PATH,"w",encoding="utf-8"), indent=2, ensure_ascii=False)
-def encolar_gs(reg):
-    lst=_cargar_cola_gs(); tx=str(reg.get("ID_Tx","")).strip()
-    if not tx or not any(str(x.get("ID_Tx","")).strip()==tx for x in lst): lst.append(reg); _guardar_cola_gs(lst)
-def flush_cola_gs():
-    lst=_cargar_cola_gs()
-    if not lst: return 0,0
-    rem, ok_n = [], 0
-    for it in lst:
-        ok, _, _ = enviar_gs(it)
-        if ok: ok_n += 1
-        else: rem.append(it)
-    _guardar_cola_gs(rem); return ok_n, len(rem)
-
 def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
-    try:
-        flush_cola_gs()
-    except Exception:
-        pass
-    if not norm_mayus_limpio(reg.get("COD_SKU", "")) or not norm_mayus_limpio(reg.get("Ubicacion", "")) or num_es(reg.get("Q", 0)) == 0:
+    if not norm_bod(reg.get("Bodega", "")) or not norm_mayus_limpio(reg.get("COD_SKU", "")) or not norm_mayus_limpio(reg.get("Ubicacion", "")) or num_es(reg.get("Q", 0)) == 0:
         log_err("GS bloqueado por registro incompleto o Q=0", origen="GS_GUARD")
         return False, "incompleto", norm_mayus_limpio(reg.get("ID_Tx", ""))
     tx = norm_mayus_limpio(reg.get("ID_Tx", ""))
@@ -1342,52 +1312,66 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         if modo_dup == "omitir":
             return True, "omitido", tx
         if modo_dup == "duplicar":
-            tx_env = f"{tx}-DUP-{ahora_ec().strftime('%H%M%S')}"
-    _fila_gs = armar_payload_gs(reg, tx_env)
+            tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
+    _fila_lista = armar_payload_gs(reg, tx_env)
+    _base_map = {col: (_fila_lista[i] if i < len(_fila_lista) else "") for i, col in enumerate(COLS_REP)}
+    bod_n = norm_bod(reg.get("Bodega", ""))
+    sku_n = norm_mayus_limpio(reg.get("COD_SKU", ""))
+    mot_final = _base_map.get("Motivo") or str(reg.get("Motivo", "") or "").strip()
+    est_final = norm_est(reg.get("ESTADO", "") or _base_map.get("ESTADO", ""))
+    aud_final = str(reg.get("Estado_Auditoria", "") or "").strip()
+    _fila_gs = {
+        "Periodo": reg.get("Periodo", ""),
+        "ID_TxATI": tx_env,
+        "ID_Tx": tx_env,
+        "id_tx": tx_env,
+        "Timestamp": reg.get("Timestamp", ""),
+        "Correo_Usuario": reg.get("Correo_Usuario", ""),
+        "Ciudad": reg.get("Ciudad", ""),
+        "Bodega": fmt_txt(bod_n),
+        "Ubicacion": norm_mayus_limpio(reg.get("Ubicacion", "")),
+        "COD_SKU": fmt_txt(sku_n),
+        "Q": num_es(reg.get("Q", 0)),
+        "BOD/SKU": f"{bod_n}-{sku_n}",
+        "Motivo de Reverso": mot_final,
+        "LÍNEA DE INVENTARIO": reg.get("LINEA DE INVENTARIO", ""),
+        "PROVEEDOR": norm_mayus_limpio(reg.get("PROVEEDOR", "")),
+        "ALTERNO": fmt_txt(reg.get("ALTERNO", "")),
+        "DESCRIPCIÓN": reg.get("DESCRIPCIÓN", ""),
+        "UNIDAD": reg.get("UNIDAD", ""),
+        "DIFERENCIA": num_es(reg.get("DIFERENCIA", 0)),
+        "ESTADO": est_final,
+        "COSTO UNITARIO": limpiar_costo_unit(reg.get("COSTO UNITARIO", 0)),
+        "COSTO TOTAL": num_es(reg.get("COSTO TOTAL", 0), max_abs=1e11),
+        "COSTO DIF.": num_es(reg.get("COSTO DIF", 0), max_abs=1e11),
+        "QSA_Teorico": num_es(reg.get("QSA_Teorico", 0)),
+        "TM-MICRO": aud_final or est_final,
+    }
     payload = {"accion": "sobreescribir", "modo_dup": modo_dup, "id_tx": tx_env, "row": _fila_gs} if modo_dup == "sobreescribir" else _fila_gs
-    import json as _json, time as _time
-    ultimo_err = "error"
-    for _att in range(1, 4):
-        try:
-            r = requests.post(WEB_APP_URL, json=payload, headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"}, verify=False, timeout=45, allow_redirects=True)
-            raw = (r.text or "").strip()
-            parsed_ok = False
-            if r.status_code == 200 and raw:
-                try:
-                    jd = _json.loads(raw)
-                    if isinstance(jd, dict):
-                        st_txt = str(jd.get("resultado") or jd.get("result") or jd.get("estado") or "").lower()
-                        parsed_ok = (jd.get("ok") is True) or any(k in st_txt for k in ("exito", "\u00e9xito", "success", "ok"))
-                        if not parsed_ok:
-                            ultimo_err = str(jd.get("message") or jd.get("error") or raw[:120])
-                    elif isinstance(jd, list):
-                        parsed_ok = len(jd) > 0
-                except Exception:
-                    parsed_ok = ("error" not in raw.lower()) and len(raw) > 0
-                    if not parsed_ok:
-                        ultimo_err = raw[:120]
-            else:
-                ultimo_err = f"HTTP {r.status_code}"
-            if parsed_ok:
-                if tx_env:
-                    conocidos.add(tx_env)
-                    marcar_enviado(tx_env)
-                    leer_gs.clear()
-                return True, ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")), tx_env
-            log_err(f"GS post intento {_att}/3: {ultimo_err}", origen="GS_POST")
-        except Exception as e:
-            ultimo_err = str(e)[:120]
-            log_err(f"GS post exc intento {_att}/3: {ultimo_err}", origen="GS_POST")
-        if _att < 3:
-            _time.sleep(1.5 * _att)
-    _reg_q=dict(reg); _reg_q["ID_Tx"]=tx_env; encolar_gs(_reg_q)
-    _sku_q=_reg_q.get("COD_SKU",""); _q_q=_reg_q.get("Q","")
-    _m_q=f"NO LLEGO A GS (encolado) {tx_env} SKU={_sku_q} Q={_q_q} ERR={ultimo_err}"
-    try: log_err(_m_q, origen="GS_ENCOLADO")
-    except Exception: pass
-    try: import streamlit as _st_q; _st_q.error(_m_q); _st_q.toast(_m_q)
-    except Exception: pass
-    return False, "encolado_gs", tx_env
+    try:
+        r = requests.post(
+            WEB_APP_URL,
+            json=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+            verify=False,
+            timeout=20,
+            allow_redirects=True,
+        )
+        txt = (r.text or "").strip()
+        try: _j = r.json()
+        except Exception: _j = None
+        ok = (r.status_code == 200) and isinstance(_j, dict) and (_j.get('ok') is True or str(_j.get('result','')).lower()=='success' or 'xito' in str(_j.get('resultado','')).lower())
+        if ok and tx_env:
+            conocidos.add(tx_env)
+            marcar_enviado(tx_env)
+            leer_gs.clear()
+        elif not ok:
+            log_err(f"GS post HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
+        return ok, ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")), tx_env
+    except Exception as e:
+        log_err(f"GS post exc: {e}", origen="GS_POST")
+        return False, "error", tx_env
+
 
 def _clave_dedup(r):
     tx = norm_mayus_limpio(r.get("ID_Tx", ""))
@@ -2379,12 +2363,6 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         _q_cust = ""
     if _q_cust and "@" in _q_cust and not st.session_state.get("usr_in"):
         st.session_state["usr_in"] = _q_cust
-    _uf = "ultimo_correo.txt"
-    if not _q_cust and not st.session_state.get("usr_in"):
-        import os as _os_u
-        if _os_u.path.exists(_uf):
-            _cand = open(_uf,encoding="utf-8").read().strip().lower()
-            if "@" in _cand and _cand not in _admins_blk: _q_cust = _cand
     _def_usr = st.session_state.get("usr_in") or (_q_cust if "@" in _q_cust else "")
     usuario = st.text_input("Correo Usuario / Custodio:", value=_def_usr, placeholder="tucorreo@dominio.com", key="usr_in").strip().lower()
     if usuario and "@" in usuario and usuario != "tucorreo@dominio.com":
@@ -2398,21 +2376,6 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
             pass
     st.session_state["usr_act"] = usuario
     es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
-    if usuario and "@" in usuario and usuario != "tucorreo@dominio.com":
-        if not es_admin:
-            try: open("ultimo_correo.txt","w",encoding="utf-8").write(usuario)
-            except Exception: pass
-        if st.session_state.get("_acc_log_usr") != usuario:
-            st.session_state["_acc_log_usr"] = usuario
-            _m_acc = f"Acceso custodio: {usuario}"
-            try: registrar_log(_m_acc, origen="ACCESO_CUSTODIO", usuario=usuario)
-            except Exception: pass
-            try: log_err(_m_acc, origen="ACCESO_CUSTODIO")
-            except Exception: pass
-            if not es_admin: st.toast(_m_acc)
-    _q_cnt = len(_cargar_cola_gs()) if "_cargar_cola_gs" in globals() else 0
-    if _q_cnt > 0:
-        st.warning(f"ALERTA GS: {_q_cnt} registro(s) en cola local pendientes_gs.json sin confirmar en Google Sheets.")
     bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
 
     _modo_anclado = _leer_modo_cfg()
@@ -2591,24 +2554,43 @@ fecha_nac = fecha_arch(nac_path)
 fecha_pivot = fecha_arch(pivot_path)
 
 if es_admin:
-    with st.sidebar.expander('4. Sincronizar, CSV/Excel '+'&'+' Memoria', expanded=True):
-        st.caption(f"Fuentes: NAC ({fecha_nac}) | PIVOT ({fecha_pivot})")
-        if st.button('Sincronizar datos fuente', use_container_width=True, key='btn_sync_fuentes'):
-            _ag_gs, _tot_gs = sincronizar_gs_a_json(forzar_refresco=True); cargar_pivot.clear(); cargar_nac.clear(); cargar_fuente_gs_externa.clear()
-            st.session_state["ultimo_tx_resumen"] = f"<b>Sync GS -> JSON:</b> {_ag_gs} nuevos de {_tot_gs} registros remotos."; st.rerun()
-        if st.button('Dejar memoria y JSON en 0', use_container_width=True, key='btn_reset_cero_admin'): resetear_memoria_y_json_cero(); st.rerun()
-        with st.expander('Contingencia: carga manual', expanded=False):
-            st.session_state['fuente_gs_url'] = st.text_input('URL Catalogo / NAC (CSV/JSON):', value=st.session_state.get('fuente_gs_url', ''), placeholder='https://...', key='fuente_gs_url_in').strip()
-            up_nac = st.file_uploader('Cargar NAC / Facturacion (CSV o XLSX):', type=['csv','xlsx','xlsm'], key='up_nac_csv_xlsx')
-            up_piv = st.file_uploader('Cargar Maestro / PIVOT (CSV o XLSX/XLSM):', type=['csv','xlsx','xlsm'], key='up_piv_csv_xlsx')
+    with st.sidebar.expander("4. Sincronizar, CSV/Excel & Memoria", expanded=True):
+        st.session_state["fuente_gs_url"] = st.text_input(
+            "URL Catálogo / NAC (CSV/JSON):",
+            value=st.session_state.get("fuente_gs_url", ""),
+            placeholder="https://...",
+            key="fuente_gs_url_in",
+        ).strip()
+        up_nac = st.file_uploader("Cargar NAC / Facturación (CSV o XLSX):", type=["csv", "xlsx", "xlsm"], key="up_nac_csv_xlsx")
+        up_piv = st.file_uploader("Cargar Maestro / PIVOT (CSV o XLSX/XLSM):", type=["csv", "xlsx", "xlsm"], key="up_piv_csv_xlsx")
+        st.caption(
+            f"Fuentes locales: **NAC.xlsx** (`{fecha_nac}`) y **PRODUCTO - PIVOT.xlsm** (`{fecha_pivot}`) "
+            "o CSV/XLSX cargados / URL externa; con respaldo automático de Google Sheets e historial."
+        )
+        if st.button("Sincronizar datos fuente", use_container_width=True, key="btn_sync_fuentes"):
+            _ag_gs, _tot_gs = sincronizar_gs_a_json(forzar_refresco=True)
+            cargar_pivot.clear()
+            cargar_nac.clear()
+            cargar_fuente_gs_externa.clear()
+            st.session_state["ultimo_tx_resumen"] = f"<b>Sync GS -> JSON:</b> {_ag_gs} nuevos de {_tot_gs} registros remotos."
+            st.rerun()
+
+        if st.button("Dejar memoria y JSON en 0", use_container_width=True, key="btn_reset_cero_admin"):
+            resetear_memoria_y_json_cero()
+            st.rerun()
+
         if not df_rep.empty:
-            try:
-                _df_c, _ = preparar_df_contable(df_rep, bloquear_pendientes=True); _xls = excel_bytes(_df_c, nac_rows=[], muestreo=muestreo_rep)
-                for _, _r in _df_c.iterrows():
-                    if not _df_c.empty: marcar_huella_reportada(_r.get('ID_Tx'), _r.get('DIFERENCIA'), _r.get('ESTADO'))
-                st.download_button(f'Exportar Excel ({len(df_rep)})', data=_xls, file_name=f'reporte_toma_fisica_{ahora_ec().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_side')
-            except Exception as _exc_xls: st.warning(f'Exportacion Excel pausada por contingencia: {_exc_xls}')
-else: up_nac = None; up_piv = None
+            st.download_button(
+                f"Exportar Excel ({len(df_rep)})",
+                data=excel_bytes((lambda d_c: ([marcar_huella_reportada(r.get("ID_Tx"), r.get("DIFERENCIA"), r.get("ESTADO")) for _, r in d_c.iterrows() if not d_c.empty], d_c)[1])(preparar_df_contable(df_rep, bloquear_pendientes=True)[0]), nac_rows=[], muestreo=muestreo_rep),
+                file_name=f"reporte_toma_fisica_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key="btn_dl_side",
+            )
+else:
+    up_nac = None
+    up_piv = None
 
 
 def _cargar_archivo_flexible(up_file, es_nac=False):
@@ -2657,9 +2639,6 @@ for k_s, info_h in ficha_sku_hist.items():
 
 logs_json = cargar_logs()
 f_script = fecha_arch(RUTA_SCRIPT)
-_f_gs = ahora_ec().strftime("%Y-%m-%d %H:%M:%S")
-_st_nac = f"OK ({len(nac_gs)} filas) @ {_f_gs}" if nac_gs else f"SIN DATOS @ {_f_gs}"
-_st_sku = f"OK ({len(_lineas_maestro_gs)} SKUs) @ {_f_gs}" if _lineas_maestro_gs else f"SIN DATOS @ {_f_gs}"
 cap_v = st.session_state["cap_v"]
 
 # ==============================================================================
@@ -2667,7 +2646,7 @@ cap_v = st.session_state["cap_v"]
 # ==============================================================================
 st.markdown('<div class="main-title notranslate" translate="no">Toma Física & Muestreo ABCXYZ V9 gPro</div>', unsafe_allow_html=True)
 st.caption(
-    f"Script: `{RUTA_SCRIPT}` | Modificado: `{f_script}` | Fuentes Drive: `NAC: {_st_nac}` | `SKU: {_st_sku}` | `SUBSKU: NO CONFIGURADO` | "
+    f"Script: `{RUTA_SCRIPT}` | Modificado: `{f_script}` | NAC: `{fecha_nac}` | PIVOT: `{fecha_pivot}` | "
     f"Respaldo GS/Hist: `{len(regs_respaldo_all)}` tx (`{len(ficha_sku_hist)}` SKUs) | "
     f"Lote Diario: `#{st.session_state['lote_dia_idx']}` (`{st.session_state['tamano_lote_dia']}` SKUs) | "
     f"Periodo: `{'HABILITADO' if st.session_state['per_abierto'] else 'INHABILITADO'}`"
@@ -2739,23 +2718,14 @@ with tab_op:
     _ym = periodo_act[:7] if len(periodo_act) >= 7 else periodo_act
     _b_cmp = bod_norm.lstrip("0")
     ya_aud = {
-        norm_mayus_limpio(r.get("COD_SKU", ""))
+        tok
         for r in regs_respaldo_all
         if (not str(r.get("Periodo", "")).strip() or str(r.get("Periodo", "")).strip() == periodo_act or (_ym and _ym in str(r.get("Periodo", "")).strip()) or True) and norm_bod(r.get("Bodega", "")).lstrip("0") == _b_cmp and es_computable_en_consolidado(r) and norm_est(r.get("ESTADO", "")) in {"CUADRADO (OK)", "SOBRANTE", "FALTANTE"}
+        for tok in (norm_mayus_limpio(r.get("COD_SKU", "")), norm_mayus_limpio(r.get("COD_SKU", "")).split("-", 1)[1].strip() if "-" in norm_mayus_limpio(r.get("COD_SKU", "")) else "")
+        if tok
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
-    _n=ahora_ec()
-    _d=(_n.replace(day=28)+timedelta(days=4)).replace(day=1).__sub__(timedelta(days=1)).day
-    _t=len(skus_base)
-    _c=sum(1 for _x in skus_base if _sku_es_auditado(_x,ya_aud))
-    _pr=round((_c/_t)*100,1) if _t>0 else 0.0
-    _pe=round((_n.day/_d)*100,1)
-    _ma=f"Avance Bodega {bod_norm} ({_n.strftime('%d/%m')}): {_c}/{_t} ({_pr}%) | Esperado hoy: {_pe}%"
-    if _pr+10.0<_pe:
-        st.warning(_ma+" -> RETRASO: acelerar conteo.")
-    else:
-        st.info(_ma)
     mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
 
     # Ordenar SKUs por prioridad ABCXYZ y aplicar filtro de segmento + lote diario
@@ -3278,8 +3248,6 @@ with tab_op:
                     agregar_etiqueta_cola(cod_sku, desc_r, bod_norm, ubic, usuario_lbl=usuario, copias=copias_etq)
                 consolidar_estado_sku_en_json(periodo_act, bod_norm, cod_sku, st_teo_r)
                 ok_g, est_g, tx_g = enviar_gs(nuevo)
-                if not ok_g:
-                    st.session_state.setdefault("errores_ui", []).append(f"GS no confirmó {tx_g}: {est_g}")
                 _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[:-1])
                 st.session_state["cap_v"] += 1
                 st.session_state["sku_pend_scan"] = ""
@@ -3500,7 +3468,7 @@ if tab_exp is not None:
             st.download_button(
                 f"Descargar Excel Completo ({len(df_rep)} registros)",
                 data=excel_bytes(df_rep, nac_rows=nac_rows, muestreo=muestreo_rep),
-                file_name=f"TomaFisica_V7gPro_{ahora_ec().strftime('%Y%m%d_%H%M%S')}.xlsx",
+                file_name=f"TomaFisica_V7gPro_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True,
                 key="btn_dl_tab",
@@ -3521,7 +3489,7 @@ if tab_exp is not None:
             if _col_aut:
                 _mask_aut = _df_m[_col_aut].astype(str).str.strip().str.upper().isin(['SI', 'SÍ', 'TRUE', '1', 'AUTORIZADO', 'APROBADO', 'OK'])
                 _df_m = _df_m[_mask_aut]
-            _s_est = _df_m['ESTADO'].astype(str).str.strip().str.upper() if 'ESTADO' in _df_m.columns else pd.Series('', index=_df_m.index); _s_aud = _df_m['Estado_Auditoria'].astype(str).str.strip().str.upper() if 'Estado_Auditoria' in _df_m.columns else pd.Series('', index=_df_m.index); _mask_sq = _s_est.isin(['CUADRADO (OK)', 'CUADRADO', 'OK', 'AUTORIZADO']).__or__(_s_aud.isin(['AUTORIZADO']))
+            _mask_sq = _df_m['ESTADO'].astype(str).str.strip().str.upper().isin(['CUADRADO (OK)', 'CUADRADO', 'OK']) if 'ESTADO' in _df_m.columns else pd.Series(False, index=_df_m.index)
             _df_sq = _df_m[_mask_sq].copy()
             if not _df_sq.empty and all(c in _df_sq.columns for c in ['Bodega', 'COD_SKU']):
                 _df_sq = _df_sq.drop_duplicates(subset=['Bodega', 'COD_SKU'], keep='last')
@@ -3540,14 +3508,14 @@ if tab_exp is not None:
             _cols_m = [c for c in ['Periodo', 'Timestamp', 'Bodega', 'COD_SKU', 'Q', 'QSA_Teorico', 'DIFERENCIA', 'ESTADO'] if c in _df_exp_m.columns]
             _huellas_a_marcar = _df_exp_m['_huella_micro'].tolist() if not _df_exp_m.empty else []
             def _marcar_descarga_micro(_hs=_huellas_a_marcar):
-                _now_s = ahora_ec().strftime('%Y-%m-%d %H:%M:%S')
+                _now_s = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 _usr_s = str(st.session_state.get('usr_act', 'oficina')).strip()
                 for _h in _hs:
                     _log_micro[_h] = {'fecha_descarga': _now_s, 'usuario': _usr_s}
                 _ruta_log_micro.write_text(json.dumps(_log_micro, ensure_ascii=False, indent=2), encoding='utf-8')
                 st.session_state['ultimo_descarga_micro_ts'] = _now_s
             if not _df_exp_m.empty:
-                st.download_button(f'Descargar Reporte Micro ({len(_df_exp_m)} SKU)', data=excel_bytes(_df_exp_m[_cols_m] if _cols_m else _df_exp_m, nac_rows=[], muestreo=False), file_name=f'Micro_CuadradosOK_{ahora_ec().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_micro_ctrl', on_click=_marcar_descarga_micro)
+                st.download_button(f'Descargar Reporte Micro ({len(_df_exp_m)} SKU)', data=excel_bytes(_df_exp_m[_cols_m] if _cols_m else _df_exp_m, nac_rows=[], muestreo=False), file_name=f'Micro_CuadradosOK_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_micro_ctrl', on_click=_marcar_descarga_micro)
             else:
                 st.info('No hay SKU en CUADRADO (OK) (y autorizados) pendientes de descarga para Micro.')
             if st.session_state.get('ultimo_descarga_micro_ts'):
@@ -3582,3 +3550,5 @@ if tab_exp is not None:
             render_tabla_segura(df_logs, COLS_LOG_UI, max_filas=40)
         else:
             st.info("Sin errores registrados en este momento.")
+
+
