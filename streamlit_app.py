@@ -765,7 +765,7 @@ def registrar_log(detalle, origen="APP", usuario=""):
         return
     if "InsecureRequestWarning" in det_s or "Chart fallback" in det_s:
         return
-    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_s = ahora_ec().strftime("%Y-%m-%d %H:%M:%S")
     usr_s = str(usuario or st.session_state.get("usr_act", "sistema")).strip().lower()
     err_texto = f"[{str(origen or 'APP').upper()}] {det_s[:280]}"
     item = {"Timestamp": now_s, "Usuario": usr_s, "Error_UI": err_texto, "Enviado_GS": "NO"}
@@ -787,7 +787,7 @@ def enviar_logs_a_gs(logs_pendientes):
     intentos = 0
     for lg in logs_pendientes:
         intentos += 1
-        ts_v = str(lg.get("Timestamp", datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+        ts_v = str(lg.get("Timestamp", ahora_ec().strftime("%Y-%m-%d %H:%M:%S")))
         usr_v = str(lg.get("Usuario", "sistema")).strip().lower()
         err_v = str(lg.get("Error_UI", "")).strip()
         payload_log = {
@@ -936,7 +936,7 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
     if not (pin_l.isdigit() and len(pin_l) == 4 and normalizar_pin_4d(pin_l, defecto="") == pin_act):
         return False, "PIN inválido (4 dígitos)"
     usr_f = str(admin_usr or st.session_state.get("usr_act", "") or "admin").strip()
-    nota = f"[DIF_AUTORIZADA por {usr_f} PIN_{pin_act} {datetime.now().strftime('%Y-%m-%d %H:%M')}]"
+    nota = f"[DIF_AUTORIZADA por {usr_f} PIN_{pin_act} {ahora_ec().strftime('%Y-%m-%d %H:%M')}]"
 
     def _m(lst):
         t = False
@@ -1016,7 +1016,7 @@ def resolver_reverso_pendiente(tx_id, aprobar=True, admin_usr=""):
                 r["Estado_Reverso"] = nuevo_est_rev
                 r["ESTADO"] = "CUADRADO (OK)" if aprobar else "REVERSO_RECHAZADO"
                 mot_prev = str(r.get("Motivo", "")).strip()
-                nota = f"[REV {nuevo_est_rev} por {admin_usr} {datetime.now().strftime('%Y-%m-%d %H:%M')}]"
+                nota = f"[REV {nuevo_est_rev} por {admin_usr} {ahora_ec().strftime('%Y-%m-%d %H:%M')}]"
                 if nota not in mot_prev:
                     r["Motivo"] = f"{mot_prev} {nota}".strip()
                 reg_afectado = dict(r)
@@ -1147,7 +1147,7 @@ def leer_gs():
     out = []
     try:
         r = requests.get(
-            f"{WEB_APP_URL}?action=list&_={int(datetime.now().timestamp() // 60)}",
+            f"{WEB_APP_URL}?action=list&_={int(ahora_ec().timestamp() // 60)}",
             headers={"User-Agent": "Mozilla/5.0"},
             verify=False,
             timeout=10,
@@ -1336,7 +1336,7 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         if modo_dup == "omitir":
             return True, "omitido", tx
         if modo_dup == "duplicar":
-            tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
+            tx_env = f"{tx}-DUP-{ahora_ec().strftime('%H%M%S')}"
     _fila_gs = armar_payload_gs(reg, tx_env)
     payload = {"accion": "sobreescribir", "modo_dup": modo_dup, "id_tx": tx_env, "row": _fila_gs} if modo_dup == "sobreescribir" else _fila_gs
     import json as _json, time as _time
@@ -2600,7 +2600,7 @@ if es_admin:
                 _df_c, _ = preparar_df_contable(df_rep, bloquear_pendientes=True); _xls = excel_bytes(_df_c, nac_rows=[], muestreo=muestreo_rep)
                 for _, _r in _df_c.iterrows():
                     if not _df_c.empty: marcar_huella_reportada(_r.get('ID_Tx'), _r.get('DIFERENCIA'), _r.get('ESTADO'))
-                st.download_button(f'Exportar Excel ({len(df_rep)})', data=_xls, file_name=f'reporte_toma_fisica_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_side')
+                st.download_button(f'Exportar Excel ({len(df_rep)})', data=_xls, file_name=f'reporte_toma_fisica_{ahora_ec().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_side')
             except Exception as _exc_xls: st.warning(f'Exportacion Excel pausada por contingencia: {_exc_xls}')
 else: up_nac = None; up_piv = None
 
@@ -2736,7 +2736,7 @@ with tab_op:
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
-    _n=datetime.now(); _d=calendar.monthrange(_n.year,_n.month)[1]; _t=len(skus_base); _c=sum(1 for _x in skus_base if _sku_es_auditado(_x,ya_aud)); _pr=round((_c/_t)*100,1) if _t>0 else 0.0; _pe=round((_n.day/_d)*100,1); _ma=f"Avance Bodega {bod_norm} ({_n.strftime('%d/%m')}): {_c}/{_t} ({_pr}%) | Esperado hoy: {_pe}%"; (st.warning(_ma+" -> RETRASO: acelerar conteo.") if _pr+10.0<_pe else st.info(_ma))
+    _n=ahora_ec(); _d=calendar.monthrange(_n.year,_n.month)[1]; _t=len(skus_base); _c=sum(1 for _x in skus_base if _sku_es_auditado(_x,ya_aud)); _pr=round((_c/_t)*100,1) if _t>0 else 0.0; _pe=round((_n.day/_d)*100,1); _ma=f"Avance Bodega {bod_norm} ({_n.strftime('%d/%m')}): {_c}/{_t} ({_pr}%) | Esperado hoy: {_pe}%"; (st.warning(_ma+" -> RETRASO: acelerar conteo.") if _pr+10.0<_pe else st.info(_ma))
     mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
 
     # Ordenar SKUs por prioridad ABCXYZ y aplicar filtro de segmento + lote diario
@@ -3481,7 +3481,7 @@ if tab_exp is not None:
             st.download_button(
                 f"Descargar Excel Completo ({len(df_rep)} registros)",
                 data=excel_bytes(df_rep, nac_rows=nac_rows, muestreo=muestreo_rep),
-                file_name=f"TomaFisica_V7gPro_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx",
+                file_name=f"TomaFisica_V7gPro_{ahora_ec().strftime('%Y%m%d_%H%M%S')}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True,
                 key="btn_dl_tab",
@@ -3521,14 +3521,14 @@ if tab_exp is not None:
             _cols_m = [c for c in ['Periodo', 'Timestamp', 'Bodega', 'COD_SKU', 'Q', 'QSA_Teorico', 'DIFERENCIA', 'ESTADO'] if c in _df_exp_m.columns]
             _huellas_a_marcar = _df_exp_m['_huella_micro'].tolist() if not _df_exp_m.empty else []
             def _marcar_descarga_micro(_hs=_huellas_a_marcar):
-                _now_s = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                _now_s = ahora_ec().strftime('%Y-%m-%d %H:%M:%S')
                 _usr_s = str(st.session_state.get('usr_act', 'oficina')).strip()
                 for _h in _hs:
                     _log_micro[_h] = {'fecha_descarga': _now_s, 'usuario': _usr_s}
                 _ruta_log_micro.write_text(json.dumps(_log_micro, ensure_ascii=False, indent=2), encoding='utf-8')
                 st.session_state['ultimo_descarga_micro_ts'] = _now_s
             if not _df_exp_m.empty:
-                st.download_button(f'Descargar Reporte Micro ({len(_df_exp_m)} SKU)', data=excel_bytes(_df_exp_m[_cols_m] if _cols_m else _df_exp_m, nac_rows=[], muestreo=False), file_name=f'Micro_CuadradosOK_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_micro_ctrl', on_click=_marcar_descarga_micro)
+                st.download_button(f'Descargar Reporte Micro ({len(_df_exp_m)} SKU)', data=excel_bytes(_df_exp_m[_cols_m] if _cols_m else _df_exp_m, nac_rows=[], muestreo=False), file_name=f'Micro_CuadradosOK_{ahora_ec().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_micro_ctrl', on_click=_marcar_descarga_micro)
             else:
                 st.info('No hay SKU en CUADRADO (OK) (y autorizados) pendientes de descarga para Micro.')
             if st.session_state.get('ultimo_descarga_micro_ts'):
