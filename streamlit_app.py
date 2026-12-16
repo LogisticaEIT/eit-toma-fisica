@@ -2736,7 +2736,7 @@ with tab_op:
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
-    _n=dt.datetime.now(); _d=calendar.monthrange(_n.year,_n.month)[1]; _t=len(skus_base); _c=sum(1 for _x in skus_base if _sku_es_auditado(_x,ya_aud)); _pr=round((_c/_t)*100,1) if _t>0 else 0.0; _pe=round((_n.day/_d)*100,1); _ma=f"Avance Bodega {bod_norm} ({_n.strftime('%d/%m')}): {_c}/{_t} ({_pr}%) | Esperado hoy: {_pe}%"; (st.warning(_ma+" -> RETRASO: acelerar conteo.") if _pr+10.0<_pe else st.info(_ma))
+    _n=datetime.datetime.now(); _d=calendar.monthrange(_n.year,_n.month)[1]; _t=len(skus_base); _c=sum(1 for _x in skus_base if _sku_es_auditado(_x,ya_aud)); _pr=round((_c/_t)*100,1) if _t>0 else 0.0; _pe=round((_n.day/_d)*100,1); _ma=f"Avance Bodega {bod_norm} ({_n.strftime('%d/%m')}): {_c}/{_t} ({_pr}%) | Esperado hoy: {_pe}%"; (st.warning(_ma+" -> RETRASO: acelerar conteo.") if _pr+10.0<_pe else st.info(_ma))
     mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
 
     # Ordenar SKUs por prioridad ABCXYZ y aplicar filtro de segmento + lote diario
