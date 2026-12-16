@@ -1297,6 +1297,7 @@ def armar_payload_gs(reg, tx_id):
         reg.get("LINEA DE INVENTARIO", ""), norm_mayus_limpio(reg.get("PROVEEDOR", "")), fmt_txt(reg.get("ALTERNO", "")),
         reg.get("DESCRIPCIÓN", ""), reg.get("UNIDAD", ""), dif_v, est_v,
         cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)),
+        str(reg.get("Estado_Auditoria") or reg.get("TM-MICRO") or est_v).strip(),
     ]
 
 
