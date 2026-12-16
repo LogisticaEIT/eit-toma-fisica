@@ -24,7 +24,7 @@ def ahora_ec(): return datetime.now(TZ_EC).replace(tzinfo=None)
 try:
     import openpyxl
 except ImportError:
-    openpyxl = None
+    import openpyxl
 try:
     from openpyxl.styles import Font, PatternFill, Alignment
 except ImportError:
