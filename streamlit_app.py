@@ -1375,6 +1375,12 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         if _att < 3:
             _time.sleep(1.5 * _att)
     _reg_q=dict(reg); _reg_q["ID_Tx"]=tx_env; encolar_gs(_reg_q)
+    _sku_q=_reg_q.get("COD_SKU",""); _q_q=_reg_q.get("Q","")
+    _m_q=f"NO LLEGO A GS (encolado) {tx_env} SKU={_sku_q} Q={_q_q} ERR={ultimo_err}"
+    try: log_err(_m_q, origen="GS_ENCOLADO")
+    except Exception: pass
+    try: import streamlit as _st_q; _st_q.error(_m_q); _st_q.toast(_m_q)
+    except Exception: pass
     return False, "encolado_gs", tx_env
 
 def _clave_dedup(r):
