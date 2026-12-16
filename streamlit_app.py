@@ -946,6 +946,7 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
                 and norm_bod(r.get("Bodega", "")) == bod_s
                 and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
             ):
+                r["ESTADO"] = "AUTORIZADO"
                 r["Estado_Auditoria"] = "AUTORIZADO"
                 mp = str(r.get("Motivo", "") or "").strip()
                 if nota not in mp:
