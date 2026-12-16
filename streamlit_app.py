@@ -1370,7 +1370,8 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             log_err(f"GS post exc intento {_att}/3: {ultimo_err}", origen="GS_POST")
         if _att < 3:
             _time.sleep(1.5 * _att)
-    return False, "error_gs", tx_env
+    _reg_q=dict(reg); _reg_q["ID_Tx"]=tx_env; encolar_gs(_reg_q)
+    return False, "encolado_gs", tx_env
 
 def _clave_dedup(r):
     tx = norm_mayus_limpio(r.get("ID_Tx", ""))
