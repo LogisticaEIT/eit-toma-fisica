@@ -3520,7 +3520,7 @@ if tab_exp is not None:
             if _col_aut:
                 _mask_aut = _df_m[_col_aut].astype(str).str.strip().str.upper().isin(['SI', 'SÍ', 'TRUE', '1', 'AUTORIZADO', 'APROBADO', 'OK'])
                 _df_m = _df_m[_mask_aut]
-            _mask_sq = _df_m['ESTADO'].astype(str).str.strip().str.upper().isin(['CUADRADO (OK)', 'CUADRADO', 'OK']) if 'ESTADO' in _df_m.columns else pd.Series(False, index=_df_m.index)
+            _s_est = _df_m['ESTADO'].astype(str).str.strip().str.upper() if 'ESTADO' in _df_m.columns else pd.Series('', index=_df_m.index); _s_aud = _df_m['Estado_Auditoria'].astype(str).str.strip().str.upper() if 'Estado_Auditoria' in _df_m.columns else pd.Series('', index=_df_m.index); _mask_sq = _s_est.isin(['CUADRADO (OK)', 'CUADRADO', 'OK', 'AUTORIZADO']).__or__(_s_aud.isin(['AUTORIZADO']))
             _df_sq = _df_m[_mask_sq].copy()
             if not _df_sq.empty and all(c in _df_sq.columns for c in ['Bodega', 'COD_SKU']):
                 _df_sq = _df_sq.drop_duplicates(subset=['Bodega', 'COD_SKU'], keep='last')
