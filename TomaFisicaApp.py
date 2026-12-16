@@ -2367,6 +2367,12 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         _q_cust = ""
     if _q_cust and "@" in _q_cust and not st.session_state.get("usr_in"):
         st.session_state["usr_in"] = _q_cust
+    _uf = "ultimo_correo.txt"
+    if not _q_cust and not st.session_state.get("usr_in"):
+        import os as _os_u
+        if _os_u.path.exists(_uf):
+            _cand = open(_uf,encoding="utf-8").read().strip().lower()
+            if "@" in _cand and _cand not in _admins_blk: _q_cust = _cand
     _def_usr = st.session_state.get("usr_in") or (_q_cust if "@" in _q_cust else "")
     usuario = st.text_input("Correo Usuario / Custodio:", value=_def_usr, placeholder="tucorreo@dominio.com", key="usr_in").strip().lower()
     if usuario and "@" in usuario and usuario != "tucorreo@dominio.com":
@@ -2380,6 +2386,21 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
             pass
     st.session_state["usr_act"] = usuario
     es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
+    if usuario and "@" in usuario and usuario != "tucorreo@dominio.com":
+        if not es_admin:
+            try: open("ultimo_correo.txt","w",encoding="utf-8").write(usuario)
+            except Exception: pass
+        if st.session_state.get("_acc_log_usr") != usuario:
+            st.session_state["_acc_log_usr"] = usuario
+            _m_acc = f"Acceso custodio: {usuario}"
+            try: registrar_log(_m_acc, origen="ACCESO_CUSTODIO", usuario=usuario)
+            except Exception: pass
+            try: log_err(_m_acc, origen="ACCESO_CUSTODIO")
+            except Exception: pass
+            if not es_admin: st.toast(_m_acc)
+    _q_cnt = len(_cargar_cola_gs()) if "_cargar_cola_gs" in globals() else 0
+    if _q_cnt > 0:
+        st.warning(f"ALERTA GS: {_q_cnt} registro(s) en cola local pendientes_gs.json sin confirmar en Google Sheets.")
     bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
 
     _modo_anclado = _leer_modo_cfg()
