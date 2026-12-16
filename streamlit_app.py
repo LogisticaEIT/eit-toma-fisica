@@ -2651,6 +2651,9 @@ for k_s, info_h in ficha_sku_hist.items():
 
 logs_json = cargar_logs()
 f_script = fecha_arch(RUTA_SCRIPT)
+_f_gs = ahora_ec().strftime("%Y-%m-%d %H:%M:%S")
+_st_nac = f"OK ({len(nac_gs)} filas) @ {_f_gs}" if nac_gs else f"SIN DATOS @ {_f_gs}"
+_st_sku = f"OK ({len(_lineas_maestro_gs)} SKUs) @ {_f_gs}" if _lineas_maestro_gs else f"SIN DATOS @ {_f_gs}"
 cap_v = st.session_state["cap_v"]
 
 # ==============================================================================
@@ -2658,7 +2661,7 @@ cap_v = st.session_state["cap_v"]
 # ==============================================================================
 st.markdown('<div class="main-title notranslate" translate="no">Toma Física & Muestreo ABCXYZ V9 gPro</div>', unsafe_allow_html=True)
 st.caption(
-    f"Script: `{RUTA_SCRIPT}` | Modificado: `{f_script}` | NAC: `{fecha_nac}` | PIVOT: `{fecha_pivot}` | "
+    f"Script: `{RUTA_SCRIPT}` | Modificado: `{f_script}` | Fuentes Drive: `NAC: {_st_nac}` | `SKU: {_st_sku}` | `SUBSKU: NO CONFIGURADO` | "
     f"Respaldo GS/Hist: `{len(regs_respaldo_all)}` tx (`{len(ficha_sku_hist)}` SKUs) | "
     f"Lote Diario: `#{st.session_state['lote_dia_idx']}` (`{st.session_state['tamano_lote_dia']}` SKUs) | "
     f"Periodo: `{'HABILITADO' if st.session_state['per_abierto'] else 'INHABILITADO'}`"
@@ -2736,7 +2739,17 @@ with tab_op:
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
-    _n=ahora_ec(); _d=(_n.replace(day=28)+timedelta(days=4)).replace(day=1).__sub__(timedelta(days=1)).day; _t=len(skus_base); _c=sum(1 for _x in skus_base if _sku_es_auditado(_x,ya_aud)); _pr=round((_c/_t)*100,1) if _t>0 else 0.0; _pe=round((_n.day/_d)*100,1); _ma=f"Avance Bodega {bod_norm} ({_n.strftime('%d/%m')}): {_c}/{_t} ({_pr}%) | Esperado hoy: {_pe}%"; (st.warning(_ma+" -> RETRASO: acelerar conteo.") if _pr+10.0<_pe else st.info(_ma))
+    _n=ahora_ec()
+    _d=(_n.replace(day=28)+timedelta(days=4)).replace(day=1).__sub__(timedelta(days=1)).day
+    _t=len(skus_base)
+    _c=sum(1 for _x in skus_base if _sku_es_auditado(_x,ya_aud))
+    _pr=round((_c/_t)*100,1) if _t>0 else 0.0
+    _pe=round((_n.day/_d)*100,1)
+    _ma=f"Avance Bodega {bod_norm} ({_n.strftime('%d/%m')}): {_c}/{_t} ({_pr}%) | Esperado hoy: {_pe}%"
+    if _pr+10.0<_pe:
+        st.warning(_ma+" -> RETRASO: acelerar conteo.")
+    else:
+        st.info(_ma)
     mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
 
     # Ordenar SKUs por prioridad ABCXYZ y aplicar filtro de segmento + lote diario
