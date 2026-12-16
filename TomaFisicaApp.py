@@ -1301,7 +1301,7 @@ def armar_payload_gs(reg, tx_id):
 
 
 def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
-    if not norm_bod(reg.get("Bodega", "")) or not norm_mayus_limpio(reg.get("COD_SKU", "")) or not norm_mayus_limpio(reg.get("Ubicacion", "")) or num_es(reg.get("Q", 0)) == 0:
+    if not norm_mayus_limpio(reg.get("COD_SKU", "")) or not norm_mayus_limpio(reg.get("Ubicacion", "")) or num_es(reg.get("Q", 0)) == 0:
         log_err("GS bloqueado por registro incompleto o Q=0", origen="GS_GUARD")
         return False, "incompleto", norm_mayus_limpio(reg.get("ID_Tx", ""))
     tx = norm_mayus_limpio(reg.get("ID_Tx", ""))
@@ -1315,28 +1315,42 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
     _fila_gs = armar_payload_gs(reg, tx_env)
     payload = {"accion": "sobreescribir", "modo_dup": modo_dup, "id_tx": tx_env, "row": _fila_gs} if modo_dup == "sobreescribir" else _fila_gs
-    try:
-        r = requests.post(
-            WEB_APP_URL,
-            json=payload,
-            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
-            verify=False,
-            timeout=20,
-            allow_redirects=True,
-        )
-        txt = (r.text or "").strip()
-        ok = (r.status_code == 200) and ("error" not in txt.lower())
-        if ok and tx_env:
-            conocidos.add(tx_env)
-            marcar_enviado(tx_env)
-            leer_gs.clear()
-        elif not ok:
-            log_err(f"GS post HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
-        return ok, ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")), tx_env
-    except Exception as e:
-        log_err(f"GS post exc: {e}", origen="GS_POST")
-        return False, "error", tx_env
-
+    import json as _json, time as _time
+    ultimo_err = "error"
+    for _att in range(1, 4):
+        try:
+            r = requests.post(WEB_APP_URL, json=payload, headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"}, verify=False, timeout=45, allow_redirects=True)
+            raw = (r.text or "").strip()
+            parsed_ok = False
+            if r.status_code == 200 and raw:
+                try:
+                    jd = _json.loads(raw)
+                    if isinstance(jd, dict):
+                        st_txt = str(jd.get("resultado") or jd.get("result") or jd.get("estado") or "").lower()
+                        parsed_ok = (jd.get("ok") is True) or any(k in st_txt for k in ("exito", "\u00e9xito", "success", "ok"))
+                        if not parsed_ok:
+                            ultimo_err = str(jd.get("message") or jd.get("error") or raw[:120])
+                    elif isinstance(jd, list):
+                        parsed_ok = len(jd) > 0
+                except Exception:
+                    parsed_ok = ("error" not in raw.lower()) and len(raw) > 0
+                    if not parsed_ok:
+                        ultimo_err = raw[:120]
+            else:
+                ultimo_err = f"HTTP {r.status_code}"
+            if parsed_ok:
+                if tx_env:
+                    conocidos.add(tx_env)
+                    marcar_enviado(tx_env)
+                    leer_gs.clear()
+                return True, ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")), tx_env
+            log_err(f"GS post intento {_att}/3: {ultimo_err}", origen="GS_POST")
+        except Exception as e:
+            ultimo_err = str(e)[:120]
+            log_err(f"GS post exc intento {_att}/3: {ultimo_err}", origen="GS_POST")
+        if _att < 3:
+            _time.sleep(1.5 * _att)
+    return False, "error_gs", tx_env
 
 def _clave_dedup(r):
     tx = norm_mayus_limpio(r.get("ID_Tx", ""))
@@ -3192,6 +3206,8 @@ with tab_op:
                     agregar_etiqueta_cola(cod_sku, desc_r, bod_norm, ubic, usuario_lbl=usuario, copias=copias_etq)
                 consolidar_estado_sku_en_json(periodo_act, bod_norm, cod_sku, st_teo_r)
                 ok_g, est_g, tx_g = enviar_gs(nuevo)
+                if not ok_g:
+                    st.session_state.setdefault("errores_ui", []).append(f"GS no confirmó {tx_g}: {est_g}")
                 _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[:-1])
                 st.session_state["cap_v"] += 1
                 st.session_state["sku_pend_scan"] = ""
