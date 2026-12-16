@@ -1321,6 +1321,10 @@ def flush_cola_gs():
     _guardar_cola_gs(rem); return ok_n, len(rem)
 
 def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
+    try:
+        flush_cola_gs()
+    except Exception:
+        pass
     if not norm_mayus_limpio(reg.get("COD_SKU", "")) or not norm_mayus_limpio(reg.get("Ubicacion", "")) or num_es(reg.get("Q", 0)) == 0:
         log_err("GS bloqueado por registro incompleto o Q=0", origen="GS_GUARD")
         return False, "incompleto", norm_mayus_limpio(reg.get("ID_Tx", ""))
