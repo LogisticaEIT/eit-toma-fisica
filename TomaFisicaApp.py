@@ -1300,6 +1300,26 @@ def armar_payload_gs(reg, tx_id):
     ]
 
 
+PENDIENTES_GS_PATH = "pendientes_gs.json"
+def _cargar_cola_gs():
+    import json, os
+    return json.load(open(PENDIENTES_GS_PATH,"r",encoding="utf-8")) if os.path.exists(PENDIENTES_GS_PATH) else []
+def _guardar_cola_gs(lst):
+    import json
+    json.dump(lst, open(PENDIENTES_GS_PATH,"w",encoding="utf-8"), indent=2, ensure_ascii=False)
+def encolar_gs(reg):
+    lst=_cargar_cola_gs(); tx=str(reg.get("ID_Tx","")).strip()
+    if not tx or not any(str(x.get("ID_Tx","")).strip()==tx for x in lst): lst.append(reg); _guardar_cola_gs(lst)
+def flush_cola_gs():
+    lst=_cargar_cola_gs()
+    if not lst: return 0,0
+    rem, ok_n = [], 0
+    for it in lst:
+        ok, _, _ = enviar_gs(it)
+        if ok: ok_n += 1
+        else: rem.append(it)
+    _guardar_cola_gs(rem); return ok_n, len(rem)
+
 def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
     if not norm_mayus_limpio(reg.get("COD_SKU", "")) or not norm_mayus_limpio(reg.get("Ubicacion", "")) or num_es(reg.get("Q", 0)) == 0:
         log_err("GS bloqueado por registro incompleto o Q=0", origen="GS_GUARD")
