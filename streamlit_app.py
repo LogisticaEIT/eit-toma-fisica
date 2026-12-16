@@ -1161,6 +1161,10 @@ def leer_gs():
                 for it in filas:
                     if isinstance(it, dict):
                         d = {c: it.get(c, it.get("Q(SA) TEÓRICO", it.get("Q(SA) TEORICO", ""))) for c in COLS_REP}
+                        if not str(d.get("Motivo", "")).strip(): d["Motivo"] = str(it.get("Motivo de Reverso", "")).strip()
+                        _ea = str(d.get("Estado_Auditoria") or it.get("TM-MICRO") or "").strip()
+                        if not _ea and (str(d.get("ESTADO", "")).strip().upper() == "AUTORIZADO" or "[DIF_AUTORIZADA" in str(d.get("Motivo", "")).upper()): _ea = "AUTORIZADO"
+                        d["Estado_Auditoria"] = _ea
                         if d.get("ID_Tx") or d.get("COD_SKU"):
                             out.append(d)
                     elif isinstance(it, list) and len(it) >= 8 and str(it[0]).strip().lower() not in ["periodo", "fecha"]:
