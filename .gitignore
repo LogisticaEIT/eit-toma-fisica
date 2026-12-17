@@ -3,3 +3,5 @@ __pycache__/
 *.bak.py
 *_respaldo.py
 Toma_Fisica.xlsx
+*.bak*
+pendientes_gs.json
