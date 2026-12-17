@@ -3329,6 +3329,20 @@ if tab_dash is not None:
                 f"&nbsp;|&nbsp; **CUADRADO (OK):** `{ok_cnt}` &nbsp;|&nbsp; **Tx PENDIENTE_REVERSO:** `{pend_r_cnt}`"
             )
             df_bod_av = construir_resumen_bodega(df_rep, nac_rows, muestreo=muestreo_rep, bodega_filtro=f_bod)
+            if not df_bod_av.empty:
+                _aut_b = df_rep[df_rep["Estado_Auditoria"].astype(str).str.strip().str.upper() == "AUTORIZADO"].groupby("Bodega")["COD_SKU"].nunique().to_dict() if "Estado_Auditoria" in df_rep.columns else {}
+                _dv = df_bod_av.assign(Autorizados=df_bod_av["Bodega"].map(lambda b: int(_aut_b.get(b, 0))))[["Bodega", "SKU_Teoricos", "SKU_Contados", "Avance_Pct", "Sobrantes", "Faltantes", "Autorizados", "Cuadrados"]]
+                st.markdown("**Avance por Bodega para Custodios**")
+                render_tabla_segura(_dv, list(_dv.columns), max_filas=20)
+            if "Correo_Usuario" in df_rep.columns and not df_rep.empty:
+                _tc = pd.to_datetime(df_rep["Timestamp"], errors="coerce")
+                _da = df_rep.assign(_ts=_tc).groupby("Correo_Usuario", as_index=False).agg(Bodegas=("Bodega", lambda x: ", ".join(sorted(set(str(v) for v in x if str(v).strip())))), Tx_Total=("ID_Tx", "count"), Ultimo_Registro=("_ts", "max")).sort_values("Ultimo_Registro", ascending=False)
+                _ah = pd.Timestamp.now()
+                _da["Estado_Login"] = _da["Ultimo_Registro"].apply(lambda x: "ACTIVO / TRABAJANDO" if pd.notna(x) and (_ah - x).total_seconds() <= 7200 else "INACTIVO / SIN REPORTE RECIENTE")
+                _da["Ultimo_Registro"] = _da["Ultimo_Registro"].dt.strftime("%Y-%m-%d %H:%M:%S").fillna("-")
+                st.markdown("**Estado de Login y Actividad de Custodios**")
+                render_tabla_segura(_da[["Correo_Usuario", "Estado_Login", "Bodegas", "Tx_Total", "Ultimo_Registro"]], ["Correo_Usuario", "Estado_Login", "Bodegas", "Tx_Total", "Ultimo_Registro"], max_filas=25)
+
             st.divider()
             render_graficos_avance_operativo(df_bod_av)
             st.divider()
