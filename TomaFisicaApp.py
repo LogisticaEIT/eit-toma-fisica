@@ -1335,7 +1335,7 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         if r.status_code == 200 and txt and not txt.lstrip().startswith("<"):
             try:
                 _j = r.json()
-                _ok = isinstance(_j, dict) and bool(_j.get("ok") is True or str(_j.get("status","")).lower() in ("ok","success","saved")) and not _j.get("error")
+                _ok = isinstance(_j, dict) and bool(_j.get("ok") is True or str(_j.get("status","")).lower() in ("ok","success","saved")) and not _j.get("error") and (int(_j.get("insertados",0) or 0) > 0 or int(_j.get("actualizados",0) or 0) > 0 or str(_j.get("accion","")).lower() in ("sobreescribir","autorizar"))
             except Exception:
                 _ok = ("error" not in txt.lower()) and any(k in txt.lower() for k in ("ok","success","guardado"))
         if _ok and tx_env:
