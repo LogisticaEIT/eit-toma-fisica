@@ -2538,7 +2538,7 @@ fecha_nac = fecha_arch(nac_path)
 fecha_pivot = fecha_arch(pivot_path)
 
 if es_admin:
-    with st.sidebar.expander('4. Sincronizar, CSV/Excel '+amp+' Memoria', expanded=True):
+    with st.sidebar.expander('4. Sincronizar, CSV/Excel '+'&'+' Memoria', expanded=True):
         st.caption(f"Fuentes: NAC ({fecha_nac}) | PIVOT ({fecha_pivot})")
         if st.button('Sincronizar datos fuente', use_container_width=True, key='btn_sync_fuentes'):
             _ag_gs, _tot_gs = sincronizar_gs_a_json(forzar_refresco=True); cargar_pivot.clear(); cargar_nac.clear(); cargar_fuente_gs_externa.clear()
