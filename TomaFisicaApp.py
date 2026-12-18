@@ -1,3 +1,4 @@
+import pathlib
 # ==============================================================================
 # MÓDULO DE CUSTODIOS & TOMA FÍSICA: TomaFisicaApp.py (V9 gPro - ABCXYZ Producción)
 # ==============================================================================
@@ -2355,7 +2356,7 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     _hl_d=json.loads(_hl_p.read_text(encoding="utf-8")) if _hl_p.exists() else {}
     if "@" in usuario and usuario!="tucorreo@dominio.com":
         _ts=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        _hl_d[usuario]={"ultimo_login":_ts,"bodega":st.session_state.get("bod_act",""),"rol":"ADMIN" if es_admin else "CUSTODIO"}
+        _hl_d[usuario]={"ultimo_login":_ts,"bodega":st.session_state.get("bod_act",""),"rol":"ADMIN" if str(usuario).strip().lower()=="jlogistica.eit@gmail.com" else "CUSTODIO"}
         _hl_p.write_text(json.dumps(_hl_d,ensure_ascii=False,indent=2),encoding="utf-8")
     es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
     bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
