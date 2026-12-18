@@ -809,11 +809,16 @@ def enviar_logs_a_gs(logs_pendientes):
                 allow_redirects=True,
             )
             txt = (r.text or "").strip()
-            if r.status_code == 200 and "error" not in txt.lower():
+            _okl = (r.status_code == 200) and bool(txt) and not txt.lstrip().startswith("<") and ("error" not in txt.lower())
+            if _okl:
                 lg["Enviado_GS"] = "SI"
                 enviados_ok += 1
-        except Exception:
-            pass
+            else:
+                lg["Enviado_GS"] = "ERROR"
+                log_err(f"Log GS HTTP {r.status_code}: {txt[:100]}", origen="GS_LOG")
+        except Exception as _e:
+            lg["Enviado_GS"] = "ERROR"
+            log_err(f"Log GS ex: {_e}", origen="GS_LOG")
     return enviados_ok, intentos
 
 
@@ -1325,14 +1330,20 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             allow_redirects=True,
         )
         txt = (r.text or "").strip()
-        ok = (r.status_code == 200) and ("error" not in txt.lower())
-        if ok and tx_env:
+        _ok = False
+        if r.status_code == 200 and txt and not txt.lstrip().startswith("<"):
+            try:
+                _j = r.json()
+                _ok = isinstance(_j, dict) and bool(_j.get("ok") is True or str(_j.get("status","")).lower() in ("ok","success","saved")) and not _j.get("error")
+            except Exception:
+                _ok = ("error" not in txt.lower()) and any(k in txt.lower() for k in ("ok","success","guardado"))
+        if _ok and tx_env:
             conocidos.add(tx_env)
             marcar_enviado(tx_env)
             leer_gs.clear()
-        elif not ok:
-            log_err(f"GS post HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
-        return ok, ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")), tx_env
+        else:
+            log_err(f"GS sin confirmacion HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
+        _est = ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")) if _ok else "error_gs"; return _ok, _est, tx_env
     except Exception as e:
         log_err(f"GS post exc: {e}", origen="GS_POST")
         return False, "error", tx_env
@@ -2340,6 +2351,12 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         except Exception:
             pass
     st.session_state["usr_act"] = usuario
+    _hl_p=pathlib.Path(__file__).resolve().parent/"huella_login_custodios.json"
+    _hl_d=json.loads(_hl_p.read_text(encoding="utf-8")) if _hl_p.exists() else {}
+    if "@" in usuario and usuario!="tucorreo@dominio.com":
+        _ts=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        _hl_d[usuario]={"ultimo_login":_ts,"bodega":st.session_state.get("bod_act",""),"rol":"ADMIN" if es_admin else "CUSTODIO"}
+        _hl_p.write_text(json.dumps(_hl_d,ensure_ascii=False,indent=2),encoding="utf-8")
     es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
     bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
 
@@ -2381,6 +2398,7 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         st.session_state["lote_idx_in"] = max(1, min(200, int(st.session_state.get("lote_dia_idx", 1))))
     lote_idx = st.number_input("Lote diario #:", min_value=1, max_value=200, value=int(st.session_state.get("lote_dia_idx", 1)), step=1, key="lote_idx_in")
     st.session_state["lote_dia_idx"] = int(lote_idx)
+    st.caption("Login custodios: "+", ".join(f"{k}[{v.get('bodega','-')}]" for k,v in list(_hl_d.items())[-5:])) if _hl_d else st.caption("Sin huella login")
 
 st.sidebar.markdown("---")
 
@@ -2598,8 +2616,11 @@ st.caption(
     f"Periodo: `{'HABILITADO' if st.session_state['per_abierto'] else 'INHABILITADO'}`"
 )
 
-if es_admin and st.session_state["errores_ui"]:
-    st.warning("Incidencias registradas en esta sesión: " + " || ".join(st.session_state["errores_ui"][-2:]))
+if st.session_state["errores_ui"]:
+    if es_admin:
+        st.warning("Incidencias registradas en esta sesión: " + " || ".join(st.session_state["errores_ui"][-2:]))
+    else:
+        st.error("Aviso del sistema (no se confirmó escritura/log): " + st.session_state["errores_ui"][-1])
 
 reversos_pend_all = [
     r for r in regs_json
