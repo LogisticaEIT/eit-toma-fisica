@@ -5,3 +5,8 @@ __pycache__/
 Toma_Fisica.xlsx
 *.bak*
 pendientes_gs.json
+
+V9.13_dev/*.csv
+V9.13_dev/extraccion_micro_tx.json
+V9.13_dev/backups/
+huella_login_custodios.json
