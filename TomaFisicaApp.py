@@ -1296,13 +1296,21 @@ def armar_payload_gs(reg, tx_id):
     bod_n = norm_bod(reg.get("Bodega", ""))
     sku_n = norm_mayus_limpio(reg.get("COD_SKU", ""))
     ubic_n = norm_mayus_limpio(reg.get("Ubicacion", ""))
+    linea_v = norm_mayus_limpio(reg.get("LINEA DE INVENTARIO", ""))
+    if not linea_v or linea_v in {"SIN MOV", "SIN_MOV", "NONE", "NAN", "0"}:
+        try:
+            _mapa_lin = cargar_sku_maestro_lineas()
+            linea_v = _mapa_lin.get(sku_n, linea_v)
+        except Exception:
+            pass
+    tm_v = norm_mayus_limpio(reg.get("TM-MICRO", "")) or ("OK" if dif_v == 0 else "REVISAR_DIF")
     return [
         reg.get("Periodo", ""), tx_id, reg.get("Timestamp", ""), reg.get("Correo_Usuario", ""),
         reg.get("Ciudad", ""), fmt_txt(bod_n), ubic_n,
         fmt_txt(sku_n), q_v, f"{bod_n}-{sku_n}", mot_txt,
-        reg.get("LINEA DE INVENTARIO", ""), norm_mayus_limpio(reg.get("PROVEEDOR", "")), fmt_txt(reg.get("ALTERNO", "")),
+        linea_v, norm_mayus_limpio(reg.get("PROVEEDOR", "")), fmt_txt(reg.get("ALTERNO", "")),
         reg.get("DESCRIPCIÓN", ""), reg.get("UNIDAD", ""), dif_v, est_v,
-        cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)),
+        cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)), tm_v,
     ]
 
 
@@ -3213,7 +3221,7 @@ with tab_op:
                 if marcar_etq:
                     agregar_etiqueta_cola(cod_sku, desc_r, bod_norm, ubic, usuario_lbl=usuario, copias=copias_etq)
                 consolidar_estado_sku_en_json(periodo_act, bod_norm, cod_sku, st_teo_r)
-                ok_g, est_g, tx_g = enviar_gs(nuevo)
+                ok_g, est_g, tx_g = enviar_gs(nuevo, modo_dup="sobreescribir")
                 _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[:-1])
                 st.session_state["cap_v"] += 1
                 st.session_state["sku_pend_scan"] = ""
