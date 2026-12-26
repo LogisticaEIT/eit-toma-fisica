@@ -953,6 +953,7 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
                 and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
             ):
                 r["Estado_Auditoria"] = "AUTORIZADO"
+                r["TM-MICRO"] = "AUTORIZADO"
                 mp = str(r.get("Motivo", "") or "").strip()
                 if nota not in mp:
                     r["Motivo"] = f"{mp} {nota}".strip()
@@ -1303,14 +1304,14 @@ def armar_payload_gs(reg, tx_id):
             linea_v = _mapa_lin.get(sku_n, linea_v)
         except Exception:
             pass
-    tm_v = norm_mayus_limpio(reg.get("TM-MICRO", "")) or ("OK" if dif_v == 0 else "REVISAR_DIF")
+    tm_raw = reg.get("TM-MICRO", "") or reg.get("Estado_Auditoria", ""); tm_v = norm_mayus_limpio(tm_raw) or ("OK" if dif_v == 0 else "REVISAR_DIF")
     return [
         reg.get("Periodo", ""), tx_id, reg.get("Timestamp", ""), reg.get("Correo_Usuario", ""),
         reg.get("Ciudad", ""), fmt_txt(bod_n), ubic_n,
         fmt_txt(sku_n), q_v, f"{bod_n}-{sku_n}", mot_txt,
         linea_v, norm_mayus_limpio(reg.get("PROVEEDOR", "")), fmt_txt(reg.get("ALTERNO", "")),
         reg.get("DESCRIPCIÓN", ""), reg.get("UNIDAD", ""), dif_v, est_v,
-        cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)), tm_v,
+        cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)), tm_v, tx_id,
     ]
 
 
@@ -1368,6 +1369,55 @@ def _clave_dedup(r):
     )
 
 
+GERENCIA_APROB_JSON = os.path.join(os.path.dirname(json_path) if os.path.dirname(json_path) else ".", "aprobaciones_gerencia.json")
+
+import hashlib, secrets
+
+def hash_pin_otp(tx_id, pin_4d):
+    raw = norm_mayus_limpio(tx_id) + ":" + str(pin_4d or "").strip()
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+def emitir_otp_tx(tx_id, ttl_seg=600):
+    tx = norm_mayus_limpio(tx_id)
+    pin = f"{secrets.randbelow(10000):04d}"
+    exp = datetime.datetime.now().timestamp() + float(ttl_seg)
+    store = st.session_state.setdefault("otp_tx_store", {})
+    store[tx] = {"hash": hash_pin_otp(tx, pin), "exp": exp, "usado": False}
+    return pin
+
+def validar_consumir_otp_tx(tx_id, pin_ingresado):
+    tx = norm_mayus_limpio(tx_id)
+    store = st.session_state.get("otp_tx_store", {})
+    rec = store.get(tx)
+    if not rec or rec.get("usado"): return False
+    if datetime.datetime.now().timestamp() > float(rec.get("exp", 0)): return False
+    if hash_pin_otp(tx, pin_ingresado) != rec.get("hash"): return False
+    rec["usado"] = True
+    return True
+
+def cargar_aprobaciones_gerencia():
+    if not os.path.exists(GERENCIA_APROB_JSON):
+        return {}
+    try:
+        with open(GERENCIA_APROB_JSON, "r", encoding="utf-8") as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+def registrar_aprobacion_gerencia(tx_id, correo_gerencia, pin_hash, motivo=""):
+    tx = norm_mayus_limpio(tx_id)
+    if not tx:
+        return False
+    data = cargar_aprobaciones_gerencia()
+    data[tx] = {"correo": str(correo_gerencia or "").strip().lower(), "pin_hash": str(pin_hash or ""), "motivo": str(motivo or "").strip(), "estado": "APROBADO", "ts": datetime.datetime.now().isoformat(timespec="seconds")}
+    carp = os.path.dirname(GERENCIA_APROB_JSON)
+    if carp:
+        os.makedirs(carp, exist_ok=True)
+    with open(GERENCIA_APROB_JSON, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    return True
+
 def sincronizar_gs_a_json(forzar_refresco=False):
     if forzar_refresco:
         try:
@@ -1390,16 +1440,31 @@ def sincronizar_gs_a_json(forzar_refresco=False):
         except Exception as e:
             log_err(f"Sync GS leer JSON: {e}", origen="SYNC_GS")
     vistos = {norm_mayus_limpio(x.get("ID_Tx", "")) for x in regs_actuales if isinstance(x, dict) and norm_mayus_limpio(x.get("ID_Tx", ""))}
+    _idx_loc={norm_mayus_limpio(x.get("ID_Tx","")): x for x in regs_actuales if isinstance(x,dict) and norm_mayus_limpio(x.get("ID_Tx",""))}
+    actualizados=0
     agregados = 0
     pares_tocados = set()
     for r in regs_validos:
         tx = norm_mayus_limpio(r.get("ID_Tx", ""))
-        if tx and tx not in vistos:
+        if not tx: continue
+        if tx not in vistos:
             regs_actuales.append(r)
             vistos.add(tx)
             agregados += 1
             pares_tocados.add((str(r.get("Periodo", "")).strip(), norm_bod(r.get("Bodega", "")), norm_mayus_limpio(r.get("COD_SKU", ""))))
-    if agregados > 0:
+        else:
+            loc_r=_idx_loc.get(tx)
+            if isinstance(loc_r,dict):
+                est_l=str(loc_r.get("ESTADO","")).strip().upper(); tm_l=str(loc_r.get("TM-MICRO","")).strip().upper()
+                _aprob_ger = cargar_aprobaciones_gerencia()
+                if est_l=="APROBADO" or tm_l=="APROBADO" or tx in _aprob_ger:
+                    loc_r["ESTADO"]="APROBADO"; loc_r["TM-MICRO"]="APROBADO"; continue
+                gs_aut=(str(r.get("ESTADO","")).strip().upper()=="AUTORIZADO" or str(r.get("Estado_Auditoria","")).strip().upper()=="AUTORIZADO" or str(r.get("TM-MICRO","")).strip().upper()=="AUTORIZADO")
+                if gs_aut and (est_l!="AUTORIZADO" or tm_l!="AUTORIZADO"):
+                    loc_r["Estado_Auditoria"]="AUTORIZADO"; loc_r["TM-MICRO"]="AUTORIZADO"
+                    if est_l not in {"CUADRADO (OK)","AUTORIZADO"}: loc_r["ESTADO"]="AUTORIZADO"
+                    actualizados += 1
+    if agregados > 0 or actualizados > 0:
         carpeta_json = os.path.dirname(json_path)
         if carpeta_json:
             os.makedirs(carpeta_json, exist_ok=True)
