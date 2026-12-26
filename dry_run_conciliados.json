@@ -1,0 +1,92 @@
+[
+  {
+    "accion": "sobreescribir",
+    "modo_dup": "sobreescribir",
+    "id_tx": "TX-20261202143048",
+    "key": [
+      "2026-12-01 al 2026-12-31",
+      "05",
+      "PEM1408"
+    ],
+    "patch": {
+      "DIFERENCIA": 0.0
+    },
+    "tm_micro_helper": "CONCILIADO",
+    "dif_helper": 352
+  },
+  {
+    "accion": "sobreescribir",
+    "modo_dup": "sobreescribir",
+    "id_tx": "TX-20261202145654",
+    "key": [
+      "2026-12-01 al 2026-12-31",
+      "03",
+      "2L34013"
+    ],
+    "patch": {
+      "DIFERENCIA": -50.0
+    },
+    "tm_micro_helper": "CONCILIADO",
+    "dif_helper": 0
+  },
+  {
+    "accion": "sobreescribir",
+    "modo_dup": "sobreescribir",
+    "id_tx": "TX-20261202145952",
+    "key": [
+      "2026-12-01 al 2026-12-31",
+      "03",
+      "5511100009"
+    ],
+    "patch": {
+      "DIFERENCIA": -135.0
+    },
+    "tm_micro_helper": "CONCILIADO",
+    "dif_helper": 0
+  },
+  {
+    "accion": "sobreescribir",
+    "modo_dup": "sobreescribir",
+    "id_tx": "TX-20261208172433-789-06",
+    "key": [
+      "2026-12-01 al 2026-12-31",
+      "05",
+      "1426056"
+    ],
+    "patch": {
+      "DIFERENCIA": -1.0
+    },
+    "tm_micro_helper": "CONCILIADO",
+    "dif_helper": 0
+  },
+  {
+    "accion": "sobreescribir",
+    "modo_dup": "sobreescribir",
+    "id_tx": "TX-20261222172713-994-07",
+    "key": [
+      "2026-12-01 al 2026-12-31",
+      "05",
+      "D20980"
+    ],
+    "patch": {
+      "DIFERENCIA": -1.0
+    },
+    "tm_micro_helper": "CONCILIADO",
+    "dif_helper": 0
+  },
+  {
+    "accion": "sobreescribir",
+    "modo_dup": "sobreescribir",
+    "id_tx": "TX-20261223085217-891-02",
+    "key": [
+      "2026-12-01 al 2026-12-31",
+      "05",
+      "NVA2020"
+    ],
+    "patch": {
+      "DIFERENCIA": -1.0
+    },
+    "tm_micro_helper": "CONCILIADO",
+    "dif_helper": 0
+  }
+]

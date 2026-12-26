@@ -1,0 +1,7 @@
+﻿
+Archivo                             Esperado                                                         Actual            
+-------                             --------                                                         ------            
+helper_nac_cierre.json              71CABBB6C43EB8005AC6C4F574A8C57C751FBE58AA1B0F0C2F08DDF25A8228FF 71CABBB6C43EB80...
+cierre_helper_nac_contabilizado.csv B8D8D1347327F58295D1F825D6C8125BD8D802ABF75B6D8F4E87FDA671675611 B8D8D1347327F58...
+
+

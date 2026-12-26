@@ -1,0 +1,495 @@
+TOTAL_LINES=3927 | MATCHES=144
+
+=== L1-8 (match L3) ===
+    1: import pathlib
+    2: # ==============================================================================
+    3: # MÓDULO DE CUSTODIOS & TOMA FÍSICA: TomaFisicaApp.py (V9 gPro - ABCXYZ Producción)
+    4: # ==============================================================================
+    5: # cd /d "C:\Users\hp\TomaFisica_Oficial_GitHub" && python -m streamlit run streamlit_app.py
+    6: # ==============================================================================
+    7: # -*- coding: utf-8 -*-
+    8: 
+
+=== L38-46 (match L41) ===
+   38: urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+   39: 
+   40: st.set_page_config(
+   41:     page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
+   42:     layout="wide",
+   43:     initial_sidebar_state="expanded",
+   44: )
+   45: st.markdown("""<style>
+   46: html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], .main, .block-container, [data-testid="stHeader"] {
+
+=== L174-182 (match L177) ===
+  174: st.session_state.setdefault("ultimo_disparo_firma", "")
+  175: st.session_state.setdefault("ultimo_tx_resumen", "")
+  176: st.session_state.setdefault("ultima_q_valida", 1)
+  177: st.session_state.setdefault("lote_dia_idx", 1)
+  178: st.session_state.setdefault("tamano_lote_dia", 100)
+  179: st.session_state.setdefault("filtro_abcxyz_act", "TODOS")
+  180: 
+  181: 
+  182: def norm_mayus_limpio(v):
+
+=== L261-269 (match L264) ===
+  261: 
+  262: COLS_REP = [
+  263:     "Periodo", "ID_Tx", "Timestamp", "Correo_Usuario", "Ciudad", "Bodega",
+  264:     "Ubicacion", "COD_SKU", "ABCXYZ", "Q", "BOD/SKU", "Motivo", "Estado_Reverso",
+  265:     "LINEA DE INVENTARIO", "PROVEEDOR", "ALTERNO", "DESCRIPCIÓN", "UNIDAD",
+  266:     "DIFERENCIA", "ESTADO", "Estado_Auditoria", "COSTO UNITARIO", "COSTO TOTAL", "COSTO DIF", "QSA_Teorico",
+  267: ]
+  268: 
+  269: COLS_LOG_UI = ["Timestamp", "Usuario", "Error_UI", "Enviado_GS"]
+
+=== L291-299 (match L294) ===
+  291: def _limpiar_token(val):
+  292:     s = re.sub(r"\s+", " ", str(val or "").strip().upper())
+  293:     return s.replace("CONTABILIKZADO", "CONTABILIZADO")
+  294: def resolver_precedencia_estado(estado_r="", tm_micro="", tx_contab="", lote_id="", estado_actual=""):
+  295:     tx = _limpiar_token(tx_contab); r_raw = _limpiar_token(estado_r); w_raw = _limpiar_token(tm_micro); prev_raw = _limpiar_token(estado_actual)
+  296:     r_canon = MAPA_ESTADOS.get(r_raw); w_canon = MAPA_ESTADOS.get(w_raw); prev_canon = MAPA_ESTADOS.get(prev_raw)
+  297:     if tx or r_canon == "CONTABILIZADO" or w_canon == "CONTABILIZADO" or prev_canon == "CONTABILIZADO":
+  298:         return "CONTABILIZADO", ("CONTABILIZADO" if tx else (w_canon or "CONTABILIZADO")), True
+  299:     if r_canon == "AUTORIZADO" or w_canon == "AUTORIZADO":
+
+=== L298-306 (match L301) ===
+  298:         return "CONTABILIZADO", ("CONTABILIZADO" if tx else (w_canon or "CONTABILIZADO")), True
+  299:     if r_canon == "AUTORIZADO" or w_canon == "AUTORIZADO":
+  300:         bloqueo = w_raw.startswith("REVISAR_")
+  301:         return ("AUDITADO" if bloqueo else "AUTORIZADO"), (w_raw if bloqueo else ("AUTORIZADO" if lote_id else (w_raw or "AUTORIZADO"))), (not bloqueo)
+  302:     if r_canon in ("CONCILIADO", "APROBADO", "AUDITADO"):
+  303:         bloqueo = w_raw.startswith("REVISAR_")
+  304:         if bloqueo and r_canon == "CONCILIADO": return "AUDITADO", w_raw, False
+  305:         return r_canon, (w_raw or ("OK" if r_canon == "CONCILIADO" else r_canon)), (r_canon in ("CONCILIADO", "APROBADO") and not bloqueo)
+  306:     if r_canon == "SOBRANTE/FALTANTE" or w_raw.startswith("REVISAR_"):
+
+=== L415-423 (match L418) ===
+  415: 
+  416: 
+  417: # ==============================================================================
+  418: # LÓGICA DE CLASIFICACIÓN ABCXYZ (INVENTARIO + FACTURACIÓN) & LOTES DIARIOS
+  419: # ==============================================================================
+  420: def _extraer_metrica_facturacion(info_art, saldo_bod, c_unit):
+  421:     for k, v in info_art.items():
+  422:         ku = norm_mayus_limpio(k)
+  423:         if any(t in ku for t in ["FACT", "VENTA", "VTA", "DEMANDA", "ROTACION", "ROTACIÓN", "INGRESO", "MONTO_VTA", "VALOR_VTA"]):
+
+=== L420-428 (match L423) ===
+  420: def _extraer_metrica_facturacion(info_art, saldo_bod, c_unit):
+  421:     for k, v in info_art.items():
+  422:         ku = norm_mayus_limpio(k)
+  423:         if any(t in ku for t in ["FACT", "VENTA", "VTA", "DEMANDA", "ROTACION", "ROTACIÓN", "INGRESO", "MONTO_VTA", "VALOR_VTA"]):
+  424:             val = num_es(v, max_abs=1e13)
+  425:             if val > 0:
+  426:                 return val
+  427:     return round(max(float(saldo_bod or 0.0), 0.0) * max(float(c_unit or 0.0), 0.01), 4)
+  428: 
+
+=== L516-524 (match L519) ===
+  516:     except Exception:
+  517:         pass
+  518: 
+  519: def calcular_clasificacion_abcxyz(skus_lista, nac_rows, dict_maestro, bod, muestreo=True):
+  520:     """Calcula clasificación ABCXYZ combinando valor de inventario/facturación y variabilidad."""
+  521:     if not skus_lista:
+  522:         return {}
+  523:     bod_n = norm_bod(bod)
+  524:     idx_b = resolver_col_bodega(nac_rows, bod_n)
+
+=== L517-525 (match L520) ===
+  517:         pass
+  518: 
+  519: def calcular_clasificacion_abcxyz(skus_lista, nac_rows, dict_maestro, bod, muestreo=True):
+  520:     """Calcula clasificación ABCXYZ combinando valor de inventario/facturación y variabilidad."""
+  521:     if not skus_lista:
+  522:         return {}
+  523:     bod_n = norm_bod(bod)
+  524:     idx_b = resolver_col_bodega(nac_rows, bod_n)
+  525:     nac_map = {}
+
+=== L544-552 (match L547) ===
+  544:         val_inv = max(saldo_b, 0.0) * max(c_u, 0.0)
+  545:         val_fact = _extraer_metrica_facturacion(info, saldo_b, c_u)
+  546:         score = (val_fact * 0.65) + (val_inv * 0.35)
+  547:         xyz_let, cv_val = _extraer_variabilidad_xyz(info, saldo_b, val_fact)
+  548:         prov_s = _resolver_prov_sku(row_n, info)
+  549:         items.append({
+  550:             "sku": sv,
+  551:             "score": score,
+  552:             "val_fact": val_fact,
+
+=== L570-578 (match L573) ===
+  570:             pct_acum = ((idx + 1) / n_tot) * 100.0
+  571: 
+  572:         if pct_acum <= 80.0:
+  573:             abc_let = "A"
+  574:         elif pct_acum <= 95.0:
+  575:             abc_let = "B"
+  576:         else:
+  577:             abc_let = "C"
+  578: 
+
+=== L578-586 (match L581) ===
+  578: 
+  579:         seg = f"{abc_let}{it['xyz']}"
+  580:         resultado[it["sku"]] = {
+  581:             "ABC": abc_let,
+  582:             "XYZ": it["xyz"],
+  583:             "ABCXYZ": seg,
+  584:             "Score": round(it["score"], 2),
+  585:             "Facturacion_Ref": round(it["val_fact"], 2),
+  586:             "Valor_Inv_Bod": round(it["val_inv"], 2),
+
+=== L605-613 (match L608) ===
+  605:         if s_n == x_n or s_sp == x_n or s_n == x_sp or (s_sp and s_sp == x_sp): return True
+  606:     return False
+  607: 
+  608: def construir_dataframe_abcxyz(skus_lista, desc_map, mapa_abcxyz, ya_aud):
+  609:     filas = []
+  610:     for i, sv in enumerate(skus_lista, start=1):
+  611:         dt_s = mapa_abcxyz.get(sv, {})
+  612:         filas.append({
+  613:             "Orden": i,
+
+=== L1465-1473 (match L1468) ===
+ 1465:     return ("PENDIENTE" in e) or ("PENDIENTE" in v) or ("AUTORIZAR" in e) or ("AUTORIZAR" in v)
+ 1466: 
+ 1467: 
+ 1468: def marcar_lote_conciliado(registros, clave_fn=None):
+ 1469:     """Marca CONCILIADO solo al generar el reporte de subida contable."""
+ 1470:     vistos = set()
+ 1471:     out = []
+ 1472:     for r in (registros or []):
+ 1473:         if not isinstance(r, dict):
+
+=== L1494-1502 (match L1497) ===
+ 1494:     return out
+ 1495: 
+ 1496: 
+ 1497: def registrar_lote_conciliado_persistente(registros, ruta_log='lotes_conciliados.json'):
+ 1498:     """Marca CONCILIADO de forma idempotente y persiste claves emitidas."""
+ 1499:     p_log = pathlib.Path(ruta_log)
+ 1500:     try:
+ 1501:         hist = json.loads(p_log.read_text(encoding='utf-8')) if p_log.exists() else []
+ 1502:         if not isinstance(hist, list):
+
+=== L1504-1512 (match L1507) ===
+ 1504:     except Exception:
+ 1505:         hist = []
+ 1506:     claves_prev = {x.get('clave') for x in hist if isinstance(x, dict) and x.get('clave')}
+ 1507:     marcados = marcar_lote_conciliado(registros) if 'marcar_lote_conciliado' in globals() else list(registros or [])
+ 1508:     nuevos = []
+ 1509:     for r in marcados:
+ 1510:         clave = '|'.join([
+ 1511:             str(r.get('Timestamp', r.get('Fecha', '')))[:10],
+ 1512:             str(r.get('Bodega', '')).strip(),
+
+=== L1521-1529 (match L1524) ===
+ 1521:     return marcados, nuevos
+ 1522: 
+ 1523: 
+ 1524: def emitir_lote_contable_versionado(registros, modo_contingencia=False, lote_previo_id='', ruta_log='lotes_conciliados.json'):
+ 1525:     from datetime import datetime as _dt, timezone as _tz
+ 1526:     p_log = pathlib.Path(ruta_log)
+ 1527:     try:
+ 1528:         hist = json.loads(p_log.read_text(encoding='utf-8')) if p_log.exists() else []
+ 1529:         if not isinstance(hist, list): hist = []
+
+=== L1537-1545 (match L1540) ===
+ 1537:     sha = hashlib.sha256(json.dumps(marcados, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
+ 1538:     lote_id = f'LOTE-{_dt.now(_tz.utc).strftime("%Y%m%d-%H%M%S")}-{sha[:6].upper()}'
+ 1539:     claves_prev = {c for x in hist if isinstance(x, dict) for c in (x.get('claves') or [])}
+ 1540:     claves_lote, out_regs = [], []
+ 1541:     for r in marcados:
+ 1542:         clave = '|'.join([str(r.get('Timestamp', r.get('Fecha', '')))[:10], str(r.get('Bodega', '')).strip(), str(r.get('COD_SKU', '')).strip(), str(r.get('ID_Tx', '')).strip()])
+ 1543:         r2 = dict(r); r2['Lote_ID'] = lote_id; r2['SHA256_Lote'] = sha[:12]; out_regs.append(r2)
+ 1544:         if clave not in claves_prev: claves_lote.append(clave)
+ 1545:     hist.append({'lote_id': lote_id, 'sha256': sha, 'fecha_utc': _dt.now(_tz.utc).isoformat(), 'estado_lote': 'EMITIDO', 'tx_contab': '', 'claves': claves_lote, 'registros': out_regs})
+
+=== L1558-1566 (match L1561) ===
+ 1558:         hist = json.loads(p_log.read_text(encoding='utf-8')) if p_log.exists() else []
+ 1559:         if not isinstance(hist, list): hist = []
+ 1560:     except Exception:
+ 1561:         return False, 'No se pudo leer lotes_conciliados.json.'
+ 1562:     encontrado = False
+ 1563:     for lote in hist:
+ 1564:         if not isinstance(lote, dict) or lote.get('lote_id') != lote_id:
+ 1565:             continue
+ 1566:         encontrado = True
+
+=== L1581-1589 (match L1584) ===
+ 1581: 
+ 1582: def _render_cierre_tx_contab_ui():
+ 1583:     import json as _json_c, pathlib as _path_c
+ 1584:     _p_c = _path_c.Path('lotes_conciliados.json')
+ 1585:     if not _p_c.exists(): return
+ 1586:     try:
+ 1587:         _hist_c = _json_c.loads(_p_c.read_text(encoding='utf-8'))
+ 1588:         if not isinstance(_hist_c, list): return
+ 1589:     except Exception:
+
+=== L1841-1849 (match L1844) ===
+ 1841:     df["Periodo"] = df["Periodo"].astype(str).str.strip()
+ 1842:     df["Correo_Usuario"] = df["Correo_Usuario"].astype(str).str.strip().str.lower()
+ 1843:     df["COD_SKU"] = df["COD_SKU"].apply(norm_mayus_limpio)
+ 1844:     df["ABCXYZ"] = df["ABCXYZ"].apply(norm_mayus_limpio)
+ 1845:     df["PROVEEDOR"] = df["PROVEEDOR"].apply(norm_mayus_limpio)
+ 1846:     df["ESTADO"] = df["ESTADO"].apply(norm_est)
+ 1847:     df["Estado_Auditoria"] = df["Estado_Auditoria"].astype(str).str.strip().str.upper().replace({"NAN": "", "NONE": ""})
+ 1848:     for nc in ["Q", "QSA_Teorico", "DIFERENCIA"]:
+ 1849:         df[nc] = df[nc].apply(lambda x: num_es(x, max_abs=1e12))
+
+=== L1884-1892 (match L1887) ===
+ 1884:             "Ciudad": str(grp["Ciudad"].iloc[-1] or "") if "Ciudad" in grp.columns else ("QUITO" if str(bod_k).strip() in ("01", "05") else ("GUAYAQUIL" if str(bod_k).strip() == "03" else "")),
+ 1885:             "Bodega": bod_k,
+ 1886:             "COD_SKU": sku_k,
+ 1887:             "ABCXYZ": norm_mayus_limpio(grp["ABCXYZ"].iloc[-1] or "") if "ABCXYZ" in grp.columns else "",
+ 1888:             "DESCRIPCIÓN": str((grp["DESCRIPCIÓN"].iloc[-1] if "DESCRIPCIÓN" in grp.columns else (grp["DESCRIPCION"].iloc[-1] if "DESCRIPCION" in grp.columns else "")) or ""),
+ 1889:             "PROVEEDOR": norm_mayus_limpio(grp["PROVEEDOR"].iloc[-1] or "") if "PROVEEDOR" in grp.columns else "",
+ 1890:             "Tx_Count": int(len(grp)),
+ 1891:             "Q_Neta": q_neta,
+ 1892:             "QSA_Teorico": q_teo,
+
+=== L2439-2447 (match L2442) ===
+ 2439:         ws.append(list(r_vals))
+ 2440:         for c_idx, cname in enumerate(df.columns, start=1):
+ 2441:             c = ws.cell(row=ws.max_row, column=c_idx)
+ 2442:             if cname in {"Bodega", "COD_SKU", "ALTERNO", "ID_Tx", "Ubicacion", "PROVEEDOR", "ABCXYZ"}:
+ 2443:                 c.number_format = "@"
+ 2444:                 if c.value is not None:
+ 2445:                     c.value = norm_mayus_limpio(c.value)
+ 2446:             elif cname == "COSTO UNITARIO":
+ 2447:                 c.number_format = "#,##0.0000"
+
+=== L2698-2706 (match L2701) ===
+ 2698:     st.session_state["cap_v"] = st.session_state.get("cap_v", 0) + 1
+ 2699:     st.session_state["sku_pend_scan"] = ""
+ 2700:     st.session_state["scan_confirmado_cant"] = False
+ 2701:     st.session_state["lote_dia_idx"] = 1
+ 2702:     st.session_state.pop("flt_bod", None)
+ 2703:     st.session_state.pop("flt_ciu", None)
+ 2704: 
+ 2705: 
+ 2706: with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
+
+=== L2763-2771 (match L2766) ===
+ 2763:     st.caption(f"Periodo oficial: `{periodo_act}`")
+ 2764: 
+ 2765:     st.markdown("---")
+ 2766:     st.caption("Muestreo Diario ABCXYZ (Lotes)")
+ 2767:     tam_lote = st.number_input("SKUs por lote diario:", min_value=10, max_value=1000, value=int(st.session_state.get("tamano_lote_dia", 100)), step=10, key="tam_lote_in")
+ 2768:     st.session_state["tamano_lote_dia"] = int(tam_lote)
+ 2769:     if st.session_state.pop("_sync_lote_idx_in", False):
+ 2770:         st.session_state["lote_idx_in"] = max(1, min(200, int(st.session_state.get("lote_dia_idx", 1))))
+ 2771:     lote_idx = st.number_input("Lote diario #:", min_value=1, max_value=200, value=int(st.session_state.get("lote_dia_idx", 1)), step=1, key="lote_idx_in")
+
+=== L2925-2933 (match L2928) ===
+ 2925:         if not df_rep.empty:
+ 2926:             try:
+ 2927:                 _df_c = preparar_df_contable(df_rep, bloquear_pendientes=True)[0]
+ 2928:                 _conting_lote = bool(st.session_state.get('chk_contingencia_lote', False))
+ 2929:                 _lote_prev_id = str(st.session_state.get('sel_lote_prev_id', '') or '').strip()
+ 2930:                 if 'emitir_lote_contable_versionado' in globals():
+ 2931:                     _recs_exp = _df_c.to_dict(orient='records') if hasattr(_df_c, 'to_dict') else []
+ 2932:                     _out_lote, _lote_id, _sha_lote, _es_reemision = emitir_lote_contable_versionado(_recs_exp, _conting_lote, _lote_prev_id)
+ 2933:                     if _out_lote:
+
+=== L2994-3002 (match L2997) ===
+ 2994: # ==============================================================================
+ 2995: # CABECERA + PESTAÑAS SEGÚN ROL (ADMIN VS CUSTODIO)
+ 2996: # ==============================================================================
+ 2997: st.markdown('<div class="main-title notranslate" translate="no">Toma Física & Muestreo ABCXYZ V9 gPro</div>', unsafe_allow_html=True)
+ 2998: st.caption(
+ 2999:     f"Script: `{RUTA_SCRIPT}` | Modificado: `{f_script}` | NAC: `{fecha_nac}` | PIVOT: `{fecha_pivot}` | "
+ 3000:     f"Respaldo GS/Hist: `{len(regs_respaldo_all)}` tx (`{len(ficha_sku_hist)}` SKUs) | "
+ 3001:     f"Lote Diario: `#{st.session_state['lote_dia_idx']}` (`{st.session_state['tamano_lote_dia']}` SKUs) | "
+ 3002:     f"Periodo: `{'HABILITADO' if st.session_state['per_abierto'] else 'INHABILITADO'}`"
+
+=== L2998-3006 (match L3001) ===
+ 2998: st.caption(
+ 2999:     f"Script: `{RUTA_SCRIPT}` | Modificado: `{f_script}` | NAC: `{fecha_nac}` | PIVOT: `{fecha_pivot}` | "
+ 3000:     f"Respaldo GS/Hist: `{len(regs_respaldo_all)}` tx (`{len(ficha_sku_hist)}` SKUs) | "
+ 3001:     f"Lote Diario: `#{st.session_state['lote_dia_idx']}` (`{st.session_state['tamano_lote_dia']}` SKUs) | "
+ 3002:     f"Periodo: `{'HABILITADO' if st.session_state['per_abierto'] else 'INHABILITADO'}`"
+ 3003: )
+ 3004: 
+ 3005: if st.session_state["errores_ui"]:
+ 3006:     if es_admin:
+
+=== L3084-3092 (match L3087) ===
+ 3084:     }
+ 3085: 
+ 3086:     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
+ 3087:     mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
+ 3088: 
+ 3089:     # Ordenar SKUs por prioridad ABCXYZ y aplicar filtro de segmento + lote diario
+ 3090:     _ord_abc = {"AX":0,"AY":1,"AZ":2,"BX":3,"BY":4,"BZ":5,"CX":6,"CY":7,"CZ":8}
+ 3091:     skus_ordenados_abcxyz = sorted(
+ 3092:         skus_base,
+
+=== L3097-3105 (match L3100) ===
+ 3097:         ),
+ 3098:     )
+ 3099: 
+ 3100:     f_abc_col, f_lote_col, f_btn_col = st.columns([1.6, 1.8, 1.4])
+ 3101:     segs_disp = ["TODOS", "AX", "AY", "AZ", "BX", "BY", "BZ", "CX", "CY", "CZ", "SOLO_A", "SOLO_B", "SOLO_C", "SOLO_X", "SOLO_Y", "SOLO_Z"]
+ 3102:     sel_seg_abc = f_abc_col.selectbox("Segmento ABCXYZ:", segs_disp, key=f"seg_abc_{bod_norm}_{cap_v}")
+ 3103: 
+ 3104:     if sel_seg_abc == "TODOS":
+ 3105:         skus_seg = skus_ordenados_abcxyz
+
+=== L3117-3125 (match L3120) ===
+ 3117: 
+ 3118:     l_col_a, l_col_b = f_lote_col.columns([1, 1])
+ 3119:     _k_lote = f"lote_op_{bod_norm}_{cap_v}"
+ 3120:     st.session_state[_k_lote] = max(1, min(int(st.session_state.get(_k_lote, lote_act)), total_lotes_seg))
+ 3121:     if "lote_dia_idx" in st.session_state:
+ 3122:         st.session_state[_k_lote] = lote_act
+ 3123:     lote_sel = l_col_a.number_input("Lote #:", min_value=1, max_value=total_lotes_seg, step=1, key=_k_lote)
+ 3124:     st.session_state["lote_dia_idx"] = int(lote_sel)
+ 3125:     ver_todo_lote = l_col_b.checkbox("Ver todos", value=False, key=f"ver_all_lote_{bod_norm}_{cap_v}")
+
+=== L3137-3145 (match L3140) ===
+ 3137:     if _b1.button("Siguiente →", use_container_width=True, key=f"btn_sig_lote_{bod_norm}_{cap_v}"):
+ 3138:         _nxt_l = (int(lote_sel) % total_lotes_seg) + 1
+ 3139:         st.session_state["lote_dia_idx"] = _nxt_l
+ 3140:         st.session_state["_sync_lote_idx_in"] = True
+ 3141:         st.session_state["sku_pend_scan"] = ""
+ 3142:         st.session_state["scan_confirmado_cant"] = False
+ 3143:         st.rerun()
+ 3144:     if _b2.button("Nuevo lote", use_container_width=True, key=f"btn_nuevo_lote_{bod_norm}_{cap_v}"):
+ 3145:         _nuevo_l = 1 if int(lote_sel) >= total_lotes_seg else int(lote_sel) + 1
+
+=== L3170-3178 (match L3173) ===
+ 3170:     def _tc(v):
+ 3171:      if not _sku_es_auditado(v,ya_aud):return "[PENDIENTE]"
+ 3172:      e=_ec(v);return "[AUD-OK CUADRADO]" if e=="CUADRADO (OK)" else f"[AUD-DIF {e or 'DIF'}]"
+ 3173:     opts=['-- SELECCIONE O ESCANEE SKU --']+[f"{s} [{mapa_abcxyz.get(s,{}).get('ABCXYZ','CZ')} ] | {_tc(s)} {desc_map.get(s,'')}" for s in skus_unicos]
+ 3174: 
+ 3175:     st.caption("TEÓRICOS / LOTE DE TRABAJO")
+ 3176:     sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
+ 3177:     _rh=[]
+ 3178:     for _it in opts[1:]:
+
+=== L3192-3200 (match L3195) ===
+ 3192:         if pre_sku:
+ 3193:             st.session_state[_sku_inp_k] = pre_sku
+ 3194: 
+ 3195:     with st.expander("Tabla de Lote Auditado", expanded=False):
+ 3196:         df_lote_tbl = construir_dataframe_abcxyz(skus_unicos, desc_map, mapa_abcxyz, ya_aud)
+ 3197:         if "Estado_Conteo" in df_lote_tbl.columns: df_lote_tbl = df_lote_tbl[df_lote_tbl["Estado_Conteo"].astype(str).str.upper() != "CUADRADO (OK)"]
+ 3198:         render_tabla_segura(
+ 3199:             df_lote_tbl,
+ 3200:             ["Orden", "COD_SKU", "ABCXYZ", "Estado_Conteo", "Saldo_Bod", "Proveedor", "DESCRIPCIÓN"],
+
+=== L3197-3205 (match L3200) ===
+ 3197:         if "Estado_Conteo" in df_lote_tbl.columns: df_lote_tbl = df_lote_tbl[df_lote_tbl["Estado_Conteo"].astype(str).str.upper() != "CUADRADO (OK)"]
+ 3198:         render_tabla_segura(
+ 3199:             df_lote_tbl,
+ 3200:             ["Orden", "COD_SKU", "ABCXYZ", "Estado_Conteo", "Saldo_Bod", "Proveedor", "DESCRIPCIÓN"],
+ 3201:             max_filas=100,
+ 3202:         )
+ 3203: 
+ 3204:     components.html(
+ 3205:         """
+
+=== L3399-3407 (match L3402) ===
+ 3399:                 0.0,
+ 3400:             )
+ 3401: 
+ 3402:         dt_abc_sku = mapa_abcxyz.get(cod_sku, {})
+ 3403:         seg_sku_lbl = dt_abc_sku.get("ABCXYZ") or ("AX" if c_unit_vista * st_teo > 500 else "CZ")
+ 3404:         prov_cod = norm_mayus_limpio(flex_exacto("PROVEEDOR", "COD_PROV", "PROV"))
+ 3405:         prev_comp = sum(
+ 3406:             num_es(r.get("Q", 0), max_abs=1e12)
+ 3407:             for r in regs_respaldo_all
+
+=== L3574-3582 (match L3577) ===
+ 3574:             )
+ 3575:             alt_r = norm_mayus_limpio(flex_r("ALTERNO", "ALT"))
+ 3576:             und_r = norm_mayus_limpio(flex_r("UNIDAD", "UND"))
+ 3577:             abc_r = mapa_abcxyz.get(cod_sku, {}).get("ABCXYZ", "CZ")
+ 3578:             nuevo = {
+ 3579:                 "Periodo": periodo_act,
+ 3580:                 "ID_Tx": tx_id_nuevo,
+ 3581:                 "Timestamp": now.strftime("%Y-%m-%d %H:%M:%S"),
+ 3582:                 "Correo_Usuario": usuario,
+
+=== L3584-3592 (match L3587) ===
+ 3584:                 "Bodega": bod_norm,
+ 3585:                 "Ubicacion": ubic,
+ 3586:                 "COD_SKU": cod_sku,
+ 3587:                 "ABCXYZ": abc_r,
+ 3588:                 "Q": q_reg,
+ 3589:                 "BOD/SKU": f"{bod_norm}-{cod_sku}",
+ 3590:                 "Motivo": motivo_final,
+ 3591:                 "Estado_Reverso": est_rev_ini,
+ 3592:                 "LINEA DE INVENTARIO": linea_r,
+
+=== L3615-3623 (match L3618) ===
+ 3615:                 if est_rev_ini == "PENDIENTE_APROBACION":
+ 3616:                     st.session_state["ultimo_tx_resumen"] = (
+ 3617:                         f"Registro ingresado: {html.escape(tx_id_nuevo)} | "
+ 3618:                         f"Bodega: {html.escape(bod_norm)} | SKU: {html.escape(cod_sku)} [{html.escape(abc_r)}] | "
+ 3619:                         f"Q: {fmt_miles_comas(q_reg, 0)} | Ubicación/Percha: {html.escape(ubic)} | "
+ 3620:                         f"Estado: PENDIENTE_REVERSO | GS: {html.escape(est_g)} ({html.escape(tx_g)}){_alerta_dup}"
+ 3621:                     )
+ 3622:                 else:
+ 3623:                     st.session_state["ultimo_tx_resumen"] = (
+
+=== L3622-3630 (match L3625) ===
+ 3622:                 else:
+ 3623:                     st.session_state["ultimo_tx_resumen"] = (
+ 3624:                         f"Registro ingresado: {html.escape(tx_id_nuevo)} | "
+ 3625:                         f"Bodega: {html.escape(bod_norm)} | SKU: {html.escape(cod_sku)} [{html.escape(abc_r)}] | "
+ 3626:                         f"Q: {fmt_miles_comas(q_reg, 0)} | Ubicación/Percha: {html.escape(ubic)} | "
+ 3627:                         f"Acum: {fmt_miles_comas(q_acum_final, 2)} | Dif: {fmt_miles_comas(dif_f, 2)} | "
+ 3628:                         f"Estado: {html.escape(est_f)} | GS: {html.escape(est_g)} ({html.escape(tx_g)}){_alerta_dup}"
+ 3629:                     )
+ 3630:                 st.rerun()
+
+=== L3639-3647 (match L3642) ===
+ 3639:     st.markdown("### Últimos Registros")
+ 3640:     prev_df = df_rep.copy() if not df_rep.empty else pd.DataFrame(columns=COLS_REP)
+ 3641:     if not prev_df.empty and "COD_SKU" in prev_df.columns:
+ 3642:         if "ABCXYZ" not in prev_df.columns: prev_df["ABCXYZ"] = ""
+ 3643:         prev_df["ABCXYZ"] = prev_df.apply(lambda r: r["ABCXYZ"] if str(r.get("ABCXYZ","")).strip() else mapa_abcxyz.get(str(r.get("COD_SKU","") or "").strip().upper(),{}).get("ABCXYZ",""), axis=1)
+ 3644:     if not prev_df.empty and str(st.session_state.get("rol_act", "")).lower() == "custodio" and "Bodega" in prev_df.columns:
+ 3645:         prev_df = prev_df[prev_df["Bodega"].apply(norm_bod) == bod_norm].copy()
+ 3646:     render_tabla_segura(prev_df.iloc[::-1], ["Timestamp", "Bodega", "COD_SKU", "ABCXYZ", "Q", "DIFERENCIA", "ESTADO", "Estado_Reverso"], max_filas=6)
+ 3647: 
+
+=== L3791-3799 (match L3794) ===
+ 3791:             if not df_sku_rep.empty:
+ 3792:                 render_tabla_segura(
+ 3793:                     df_sku_rep,
+ 3794:                     ["Periodo", "Ciudad", "Bodega", "COD_SKU", "ABCXYZ", "DESCRIPCIÓN", "PROVEEDOR", "Tx_Count", "Q_Neta", "QSA_Teorico", "Diferencia_Neta", "Estado_Neto", "Costo_Unitario", "Costo_Total_Neto", "Costo_Dif_Neto"],
+ 3795:                     max_filas=40,
+ 3796:                 )
+ 3797:             st.markdown("#### Bitácora de Transacciones Filtradas")
+ 3798:             render_tabla_segura(
+ 3799:                 df_rep.iloc[::-1],
+
+=== L3797-3805 (match L3800) ===
+ 3797:             st.markdown("#### Bitácora de Transacciones Filtradas")
+ 3798:             render_tabla_segura(
+ 3799:                 df_rep.iloc[::-1],
+ 3800:                 ["ID_Tx", "Timestamp", "Correo_Usuario", "Ciudad", "Bodega", "PROVEEDOR", "COD_SKU", "ABCXYZ", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Estado_Reverso", "COSTO UNITARIO", "COSTO TOTAL", "COSTO DIF"],
+ 3801:                 max_filas=30,
+ 3802:             )
+ 3803: 
+ 3804: with tab_etq:
+ 3805:     st.markdown("### Cola de Etiquetas (~5,8 × 2,5 cm) & Armado de Hoja A4")
+
+=== L3894-3902 (match L3897) ===
+ 3894:             else:
+ 3895:                 st.info('No hay SKU en CUADRADO (OK) (y autorizados) pendientes de descarga para Micro.')
+ 3896:             if st.session_state.get('ultimo_descarga_micro_ts'):
+ 3897:                 st.success(f'Ultima descarga registrada para Micro: {st.session_state["ultimo_descarga_micro_ts"]} - lote guardado en micro_subidos_log.json para evitar duplicados.')
+ 3898: 
+ 3899:         st.markdown("---")
+ 3900:         st.markdown(f"### Reporte de LOGS (`{PESTANA_LOGS_GS}` -> Columnas `A:C`)")
+ 3901:         logs_act = cargar_logs()
+ 3902:         pend_logs = [lg for lg in logs_act if str(lg.get("Enviado_GS", "NO")).upper() != "SI"]

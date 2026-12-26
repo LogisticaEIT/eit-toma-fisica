@@ -1,0 +1,18 @@
+{
+  "version": "V9.14[D]",
+  "umbral_gerencia_usd": 250.0,
+  "campo_costo_preferido": "COSTO DIF",
+  "correos_jefatura": [
+    "jlogistica.eit@gmail.com"
+  ],
+  "correos_gerencia": [
+    "jlogistica.eit@gmail.com"
+  ],
+  "superusuario_excluido_operacion": "alexpajaritoruiz@icloud.com",
+  "estados_pendientes": [
+    "PENDIENTE_APROBACION",
+    "PENDIENTE_REVERSO",
+    "POR AUTORIZAR (CUARENTENA)"
+  ],
+  "exigir_motivo_aprobacion": true
+}

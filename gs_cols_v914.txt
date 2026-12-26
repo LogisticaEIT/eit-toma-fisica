@@ -1,0 +1,380 @@
+170: st.session_state.setdefault("fuente_gs_url", "https://docs.google.com/spreadsheets/d/18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M/gviz/tq?tq
+247: BODEGAS_OFICIALES = ["01", "03", "04", "05", "3V", "5V"]
+248: MAPEO_BOD_COL = {"01": 5, "03": 6, "04": 7, "05": 8, "3V": 9, "5V": 10}
+256: "jlogistica.eit@gmail.com": BODEGAS_OFICIALES,
+258: "bodegagye2026@gmail.com": ["03", "3V"],
+259: "bodegauio.eit@gmail.com": ["05", "5V"],
+263: "Periodo", "ID_Tx", "Timestamp", "Correo_Usuario", "Ciudad", "Bodega",
+264: "Ubicacion", "COD_SKU", "ABCXYZ", "Q", "BOD/SKU", "Motivo", "Estado_Reverso",
+266: "DIFERENCIA", "ESTADO", "Estado_Auditoria", "COSTO UNITARIO", "COSTO TOTAL", "COSTO DIF", "QSA_Teorico",
+409: # Estimación determinística por SKU si no hay columna explícita de variabilidad
+485: idx_b = resolver_col_bodega(nac_rows, bod_n)
+486: nac_map = {}
+491: if sv and sv not in nac_map:
+492: nac_map[sv] = row
+497: row_n = nac_map.get(sv)
+569: def construir_dataframe_abcxyz(skus_lista, desc_map, mapa_abcxyz, ya_aud):
+572: dt_s = mapa_abcxyz.get(sv, {})
+575: "COD_SKU": sv,
+586: "DESCRIPCIÓN": desc_map.get(sv, ""),
+656: "COD_SKU": sku_n,
+659: "BODEGA": norm_bod(bod),
+676: s_sku = norm_mayus_limpio(it.get("COD_SKU", ""))
+678: s_bod = norm_bod(it.get("BODEGA", ""))
+684: f'border:1px dashed #64748B;box-sizing:border-box;padding:0.8mm 1.5mm;display:flex;flex-direction:column;'
+699: f'grid-template-columns:repeat(3, {ancho_mm}mm);grid-auto-rows:{alto_mm}mm;gap:1.2mm 2mm;align-content:start;">'
+807: headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+837: vistos = {norm_mayus_limpio(x.get("ID_Tx", "")) for x in regs if isinstance(x, dict) and x.get("ID_Tx")}
+840: tx = norm_mayus_limpio(r.get("ID_Tx", ""))
+874: and norm_bod(r.get("Bodega", "")) == bod_s
+875: and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
+895: and norm_bod(r.get("Bodega", "")) == bod_s
+896: and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
+901: r["COD_SKU"] = sku_s
+917: _aut_prev = str(r.get("Estado_Auditoria", "")).strip().upper() == "AUTORIZADO" or "_AUTORIZADO]" in str(r.get("Motivo", "")).upper() or "[RE
+920: r["Estado_Auditoria"] = "CUADRADO (OK)"
+923: r["Estado_Auditoria"] = "AUTORIZADO"
+926: r["Estado_Auditoria"] = "POR AUTORIZAR (CUARENTENA)"
+952: and norm_bod(r.get("Bodega", "")) == bod_s
+953: and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
+955: r["Estado_Auditoria"] = "AUTORIZADO"
+979: and norm_bod(r.get("Bodega", "")) == bod_s
+980: and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
+1022: if norm_mayus_limpio(r.get("ID_Tx", "")) == tx_s:
+1049: reg_afectado.get("Bodega", ""),
+1050: reg_afectado.get("COD_SKU", ""),
+1056: reg_afectado.get("Bodega", ""),
+1057: reg_afectado.get("COD_SKU", ""),
+1061: if norm_mayus_limpio(r.get("ID_Tx", "")) == tx_s:
+1137: tx = norm_mayus_limpio(row.get("ID_Tx") or "")
+1149: return pd.DataFrame(out_rows, columns=df_in.columns), omitidos_dup, omitidos_pend
+1158: headers={"User-Agent": "Mozilla/5.0"},
+1171: if d.get("ID_Tx") or d.get("COD_SKU"):
+1175: if d.get("ID_Tx") or d.get("COD_SKU"):
+1184: _rg = requests.get(f"https://docs.google.com/spreadsheets/d/{_sid}/gviz/tq?tqx=out:csv&sheet={_sh}", headers={"User-Agent": "Mozilla/5.0"}, 
+1200: if not norm_mayus_limpio(_d.get("ID_Tx", "")):
+1201: _d["ID_Tx"] = _rw[_hdr.index("ID_TXATI")] if "ID_TXATI" in _hdr and _hdr.index("ID_TXATI") < len(_rw) else ""
+1202: if norm_mayus_limpio(_d.get("ID_Tx", "")) or norm_mayus_limpio(_d.get("COD_SKU", "")):
+1256: d.update({"COD_SKU": cod, "Bodega": norm_bod(b), "Q(SA) TEÓRICO": stk, "QSA_Teorico": stk, "DESCRIPCIÓN": nom, "Estado_Reverso": "ACTIVO"})
+1261: _mg = {norm_mayus_limpio(x.get("ID_Tx", "")): x for x in out if norm_mayus_limpio(x.get("ID_Tx", ""))}
+1268: _tid = norm_mayus_limpio(_r.get("ID_Tx", ""))
+1297: bod_n = norm_bod(reg.get("Bodega", ""))
+1298: sku_n = norm_mayus_limpio(reg.get("COD_SKU", ""))
+1303: _mapa_lin = cargar_sku_maestro_lineas()
+1304: linea_v = _mapa_lin.get(sku_n, linea_v)
+1307: tm_raw = reg.get("TM-MICRO", "") or reg.get("Estado_Auditoria", ""); tm_v = norm_mayus_limpio(tm_raw) or ("OK" if dif_v == 0 else "REVISAR_D
+1319: if not norm_bod(reg.get("Bodega", "")) or not norm_mayus_limpio(reg.get("COD_SKU", "")) or not norm_mayus_limpio(reg.get("Ubicacion", "")) o
+1321: return False, "incompleto", norm_mayus_limpio(reg.get("ID_Tx", ""))
+1322: tx = norm_mayus_limpio(reg.get("ID_Tx", ""))
+1324: conocidos = {norm_mayus_limpio(x.get("ID_Tx", "")) for x in leer_gs()} | ids_enviados()
+1332: payload = {"accion": "sobreescribir", "modo_dup": modo_dup, "id_tx": tx_env, "row": _fila_gs} if modo_dup == "sobreescribir" else _fila_gs
+1337: headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+1363: tx = norm_mayus_limpio(r.get("ID_Tx", ""))
+1368: f"{norm_bod(r.get('Bodega',''))}|{norm_mayus_limpio(r.get('COD_SKU',''))}|{num_es(r.get('Q',0))}"
+1378: return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+1437: aud = norm_mayus_limpio(r.get('Estado_Auditoria', '')) if 'norm_mayus_limpio' in globals() else str(r.get('Estado_Auditoria', '')).strip().u
+1443: str(r.get('Bodega', '')).strip(),
+1444: str(r.get('COD_SKU', '')).strip(),
+1445: str(r.get('ID_Tx', '')).strip(),
+1451: r2['Estado_Auditoria'] = 'CONCILIADO'
+1473: str(r.get('Bodega', '')).strip(),
+1474: str(r.get('COD_SKU', '')).strip(),
+1475: str(r.get('ID_Tx', '')).strip(),
+1479: hist.append({'clave': clave, 'ID_Tx': r.get('ID_Tx', ''), 'estado': r.get('Estado_Auditoria', 'CONCILIADO')})
+1494: prev = next((x for x in hist if isinstance(x, dict) and x.get('lote_id') == lote_previo_id), None)
+1496: return list(prev.get('registros', registros or [])), prev['lote_id'], prev['sha256'], True
+1498: sha = hashlib.sha256(json.dumps(marcados, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
+1499: lote_id = f'LOTE-{_dt.now(_tz.utc).strftime("%Y%m%d-%H%M%S")}-{sha[:6].upper()}'
+1503: clave = '|'.join([str(r.get('Timestamp', r.get('Fecha', '')))[:10], str(r.get('Bodega', '')).strip(), str(r.get('COD_SKU', '')).strip(), str
+1504: r2 = dict(r); r2['Lote_ID'] = lote_id; r2['SHA256_Lote'] = sha[:12]; out_regs.append(r2)
+1506: hist.append({'lote_id': lote_id, 'sha256': sha, 'fecha_utc': _dt.now(_tz.utc).isoformat(), 'estado_lote': 'EMITIDO', 'tx_contab': '', 'clave
+1508: return out_regs, lote_id, sha, False
+1511: def confirmar_lote_contabilizado(lote_id, tx_contab, usuario='', ruta_log='lotes_conciliados.json'):
+1514: tx_limpio = str(tx_contab or '').strip()
+1515: if not lote_id or not tx_limpio:
+1516: return False, 'Lote_ID y TX_Contab son obligatorios.'
+1525: if not isinstance(lote, dict) or lote.get('lote_id') != lote_id:
+1529: lote['tx_contab'] = tx_limpio
+1535: r['Estado_Auditoria'] = 'CONTABILIZADO'
+1536: r['TX_Contab'] = tx_limpio
+1538: return False, f'No existe el lote {lote_id}.'
+1540: return True, f'Lote {lote_id} cerrado con TX_Contab={tx_limpio}.'
+1543: def _render_cierre_tx_contab_ui():
+1552: _pend_c = [x.get('lote_id') for x in reversed(_hist_c) if isinstance(x, dict) and x.get('estado_lote') != 'CONFIRMADO_CONTAB' and x.get('lot
+1554: with st.expander('Cierre Contable por Lote (TX_Contab)', expanded=False):
+1556: _tx_in = st.text_input('TX_Contab / Asiento ERP:', key='txt_tx_contab_lote')
+1557: if st.button('Confirmar contabilización', key='btn_confirmar_tx_contab'):
+1595: tx_r = norm_mayus_limpio(r.get("ID_Tx", ""))
+1599: aud_r = norm_mayus_limpio(r.get("Estado_Auditoria", ""))
+1613: pend_rows.append({"ID_Tx": tx_r, "Bodega": str(r.get("Bodega", "")), "COD_SKU": str(r.get("COD_SKU", "")), "ESTADO": est_r, "Estado_Reverso"
+1618: opts_tx = [f"{x['ID_Tx']} | {x['nivel_req']} | USD {x['costo_eval']:.2f} | Bod {x['Bodega']} | {x['COD_SKU']}" for x in pend_f]
+1626: tx_id = st.text_input("ID_Tx a aprobar", value=tx_def, key="ger_tx_id")
+1633: st.warning("Indica o selecciona un ID_Tx válido."); return
+1634: _meta = next((x for x in pend_rows if x["ID_Tx"] == tx), None)
+1638: if isinstance(r, dict) and norm_mayus_limpio(r.get("ID_Tx", "")) == tx:
+1689: regs_validos = [r for r in regs_gs if isinstance(r, dict) and norm_mayus_limpio(r.get("ID_Tx", ""))]
+1701: vistos = {norm_mayus_limpio(x.get("ID_Tx", "")) for x in regs_actuales if isinstance(x, dict) and norm_mayus_limpio(x.get("ID_Tx", ""))}
+1702: _idx_loc={norm_mayus_limpio(x.get("ID_Tx","")): x for x in regs_actuales if isinstance(x,dict) and norm_mayus_limpio(x.get("ID_Tx",""))}
+1707: tx = norm_mayus_limpio(r.get("ID_Tx", ""))
+1713: pares_tocados.add((str(r.get("Periodo", "")).strip(), norm_bod(r.get("Bodega", "")), norm_mayus_limpio(r.get("COD_SKU", ""))))
+1721: gs_aut=(str(r.get("ESTADO","")).strip().upper()=="AUTORIZADO" or str(r.get("Estado_Auditoria","")).strip().upper()=="AUTORIZADO" or str(r.ge
+1723: loc_r["Estado_Auditoria"]="AUTORIZADO"; loc_r["TM-MICRO"]="AUTORIZADO"
+1734: _teo_ref = next((num_es(x.get("QSA_Teorico", 0), max_abs=1e12) for x in regs_actuales if str(x.get("Periodo", "")).strip() == _per and norm_
+1774: sku_n = norm_mayus_limpio(r.get("COD_SKU", ""))
+1777: bod_n = norm_bod(r.get("Bodega", ""))
+1794: return pd.DataFrame(columns=COLS_REP)
+1797: if c not in df.columns:
+1799: df["Bodega"] = df["Bodega"].apply(norm_bod)
+1804: df["COD_SKU"] = df["COD_SKU"].apply(norm_mayus_limpio)
+1808: df["Estado_Auditoria"] = df["Estado_Auditoria"].astype(str).str.strip().str.upper().replace({"NAN": "", "NONE": ""})
+1820: "Periodo", "Ciudad", "Bodega", "COD_SKU", "ABCXYZ", "DESCRIPCIÓN", "PROVEEDOR",
+1825: return pd.DataFrame(columns=cols_out)
+1826: if "ESTADO" not in df_in.columns: df_in = df_in.assign(ESTADO="")
+1827: for c, v in [("Periodo", ""), ("Bodega", ""), ("COD_SKU", ""), ("Q", 0.0), ("QSA_Teorico", 0.0)]:
+1828: if c not in df_in.columns: df_in = df_in.assign(**{c: v})
+1831: return pd.DataFrame(columns=cols_out)
+1834: for (per_k, bod_k, sku_k), grp in df_of.groupby(["Periodo", "Bodega", "COD_SKU"], as_index=False):
+1837: _col_cu = next((c for c in ["COSTO UNITARIO", "CU", "COSTO_UNITARIO"] if c in grp.columns), None)
+1845: "Ciudad": str(grp["Ciudad"].iloc[-1] or "") if "Ciudad" in grp.columns else ("QUITO" if str(bod_k).strip() in ("01", "05") else ("GUAYAQUIL"
+1846: "Bodega": bod_k,
+1847: "COD_SKU": sku_k,
+1848: "ABCXYZ": norm_mayus_limpio(grp["ABCXYZ"].iloc[-1] or "") if "ABCXYZ" in grp.columns else "",
+1849: "DESCRIPCIÓN": str((grp["DESCRIPCIÓN"].iloc[-1] if "DESCRIPCIÓN" in grp.columns else (grp["DESCRIPCION"].iloc[-1] if "DESCRIPCION" in grp.co
+1850: "PROVEEDOR": norm_mayus_limpio(grp["PROVEEDOR"].iloc[-1] or "") if "PROVEEDOR" in grp.columns else "",
+1878: def resolver_col_bodega(nac_rows, bod):
+1883: if hn == bod_n or hn.endswith(" " + bod_n) or hn.startswith(bod_n + " ") or f"BOD {bod_n}" in hn or f"BODEGA {bod_n}" in hn:
+1885: return MAPEO_BOD_COL.get(bod_n, 5)
+1947: def obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod, muestreo=True, regs_respaldo=None):
+1949: idx_b = resolver_col_bodega(nac_rows, bod_n)
+1950: skus_set, desc_map = _escanear_nac_bod(nac_rows, dict_maestro, idx_b, muestreo)
+1952: skus_set, desc_map = _escanear_nac_bod(nac_rows, dict_maestro, idx_b, False)
+1955: if isinstance(r, dict) and norm_bod(r.get("Bodega", "")) == bod_n:
+1956: sv = norm_mayus_limpio(r.get("COD_SKU", ""))
+1960: if sv not in desc_map:
+1961: desc_map[sv] = str(r.get("DESCRIPCIÓN", "") or dict_maestro.get(sv, {}).get("DESCRIPCIÓN", "") or "").strip()
+1962: return sorted(skus_set), desc_map
+1965: def contar_teoricos_bodega(nac_rows, bod, muestreo=True):
+1966: skus, _ = obtener_skus_teoricos_bodega(nac_rows, {}, bod, muestreo=muestreo)
+1974: if "Correo_Usuario" not in df.columns: df = df.assign(Correo_Usuario="")
+1975: if "ESTADO" not in df.columns: df = df.assign(ESTADO="")
+1976: for c, v in [("Periodo", ""), ("Bodega", "")]:
+1977: if c not in df.columns: df = df.assign(**{c: v})
+1978: for (per_k, bod_k, cus_k), grp in df.groupby(["Periodo", "Bodega", "Correo_Usuario"]):
+1981: teo_skus = contar_teoricos_bodega(nac_rows, bod_k, muestreo=muestreo)
+1982: cont_skus = int(df_sku_u["COD_SKU"].nunique()) if not df_sku_u.empty else 0
+1997: def construir_resumen_bodega(df, nac_rows, muestreo=True, bodega_filtro="TODAS"):
+1998: bodegas_iter = [norm_bod(bodega_filtro)] if bodega_filtro != "TODAS" else BODEGAS_OFICIALES
+2000: for bod_k in bodegas_iter:
+2001: grp_all = df[df["Bodega"] == bod_k] if not df.empty else pd.DataFrame(columns=COLS_REP)
+2004: teo_skus = contar_teoricos_bodega(nac_rows, bod_k, muestreo=muestreo)
+2005: cont_skus = int(df_sku_u["COD_SKU"].nunique()) if not df_sku_u.empty else 0
+2008: if not grp_all.empty or bodega_filtro != "TODAS":
+2010: "Bodega": bod_k,
+2112: df_bod_av, "Bodega", "SKU_Contados", "SKU_Teoricos",
+2113: "Totales de SKUs: Auditados vs. Teóricos por Bodega",
+2118: df_bod_av, "Bodega", "Cantidad_Q", "QSA_Teorico_Tot",
+2124: df_bod_av, "Bodega", "Costo_Total_USD", "Costo_Dif_USD",
+2165: if (lbl.includes("COD_SKU") && inp.type === "text") {{
+2254: if (lbl.includes("COD_SKU") && inp.type === "text") {{
+2393: ws.append(list(df.columns))
+2394: for i in range(1, len(df.columns) + 1):
+2395: cell = ws.cell(row=1, column=i)
+2401: for c_idx, cname in enumerate(df.columns, start=1):
+2402: c = ws.cell(row=ws.max_row, column=c_idx)
+2403: if cname in {"Bodega", "COD_SKU", "ALTERNO", "ID_Tx", "Ubicacion", "PROVEEDOR", "ABCXYZ"}:
+2411: for col in ws.columns:
+2413: ws.column_dimensions[col[0].column_letter].width = min(max(ml + 3, 12), 45)
+2418: ws_sku.append(list(df_sku_c.columns))
+2419: for i in range(1, len(df_sku_c.columns) + 1):
+2420: cell = ws_sku.cell(row=1, column=i)
+2430: "Periodo", "Bodega", "Custodio", "Registros_Tx", "SKU_Teoricos",
+2436: cell = ws_av.cell(row=1, column=i)
+2443: ws_av.cell(row=r_i, column=2).number_format = "@"
+2445: ws_av.cell(row=r_i, column=col_num).number_format = "#,##0.00"
+2446: for col in ws_av.columns:
+2448: ws_av.column_dimensions[col[0].column_letter].width = min(max(ml + 3, 14), 30)
+2462: ck = next((i for i, h in enumerate(cab) if any(k in h for k in ["COD_SKU", "CODSKU", "SKU", "CODIGO", "CÓDIGO", "ART"])), 0)
+2467: if not sv or sv in ["NONE", "NAN", "CODIGO", "COD_SKU"]:
+2492: if nb in MAPEO_BOD_COL and nb not in bods_vistas and vs_cell != "":
+2493: fila_nac[MAPEO_BOD_COL[nb]] = row[i]
+2504: enc_nac[0] = "COD_SKU"
+2505: for b_k, col_i in MAPEO_BOD_COL.items():
+2527: mapa_lineas = {}
+2530: if "docs.google.com/spreadsheets/d/" in u:
+2532: url_maestro = f"https://docs.google.com/spreadsheets/d/{base_id}/gviz/tq?tqx=out:csv&sheet=SKU_Maestro"
+2534: r = requests.get(url_maestro, headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=15, allow_redirects=True)
+2555: mapa_lineas.setdefault(k, linea_val)
+2558: return mapa_lineas
+2561: def resolver_linea_inventario(val_actual, cod_sku, mapa_lineas=None):
+2565: if mapa_lineas:
+2566: for k in {str(cod_sku or "").strip().upper(), _normalizar_sku_clave(cod_sku)}:
+2567: if k and mapa_lineas.get(k):
+2568: return mapa_lineas[k]
+2576: u = f"https://docs.google.com/spreadsheets/d/{_bid}/gviz/tq?tqx=out:csv&sheet=NAC_Maestro"
+2577: elif "docs.google.com/spreadsheets/d/" in u and "sheet=" not in u and "gid=" not in u:
+2579: u = f"https://docs.google.com/spreadsheets/d/{base_id}/gviz/tq?tqx=out:csv&sheet=NAC_Maestro"
+2585: r = requests.get(u, headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=15, allow_redirects=True)
+2658: def limpiar_controles_bodega():
+2667: with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
+2691: _hl_d[usuario]={"ultimo_login":_ts,"bodega":st.session_state.get("bod_act",""),"rol":"ADMIN" if str(usuario).strip().lower()=="jlogistica.ei
+2694: bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
+2708: bod_norm = norm_bod(st.radio("Bodega:", bods_perm, key="bod_act", on_change=limpiar_controles_bodega))
+2730: if st.session_state.pop("_sync_lote_idx_in", False):
+2731: st.session_state["lote_idx_in"] = max(1, min(200, int(st.session_state.get("lote_dia_idx", 1))))
+2732: lote_idx = st.number_input("Lote diario #:", min_value=1, max_value=200, value=int(st.session_state.get("lote_dia_idx", 1)), step=1, key="lo
+2733: st.session_state["lote_dia_idx"] = int(lote_idx)
+2735: st.caption("Login custodios: "+", ".join(f"{k}[{v.get('bodega','-')}]" for k,v in list(_hl_d.items())[-5:]))
+2752: p_col1, p_col2 = st.columns([1.6, 1.4])
+2777: if _bods_set and "Bodega" in df_base_rep.columns:
+2778: df_base_rep = df_base_rep[df_base_rep["Bodega"].isin(_bods_set)]
+2779: if "Estado_Auditoria" in df_base_rep.columns:
+2780: df_base_rep = df_base_rep[df_base_rep["Estado_Auditoria"].astype(str).str.strip().str.upper() != "AUTORIZADO"]
+2802: incluir_gs_rep = st.checkbox("Incluir registros de Google Sheets", value=True, key="chk_inc_gs")
+2803: origen_label = "Local + Google Sheets" if incluir_gs_rep else "Local"
+2813: f_col1, f_col2 = st.columns(2)
+2824: bodegas_disp = ["TODAS"] + sorted(set(BODEGAS_OFICIALES + [b for b in df_base_rep["Bodega"].unique() if b]))
+2825: if "flt_bod" not in st.session_state or st.session_state["flt_bod"] not in bodegas_disp:
+2826: st.session_state["flt_bod"] = bod_norm if bod_norm in bodegas_disp else "TODAS"
+2827: f_bod = st.selectbox("Bodega:", bodegas_disp, key="flt_bod")
+2839: skus_disp = ["TODOS"] + sorted([s for s in df_base_rep["COD_SKU"].unique() if s]) if not df_base_rep.empty else ["TODOS"]
+2842: f_sku = st.selectbox("COD_SKU:", skus_disp, key="flt_sku")
+2860: df_rep = df_rep[df_rep["Bodega"] == norm_bod(f_bod)]
+2866: df_rep = df_rep[df_rep["COD_SKU"] == norm_mayus_limpio(f_sku)]
+2893: _out_lote, _lote_id, _sha_lote, _es_reemision = emitir_lote_contable_versionado(_recs_exp, _conting_lote, _lote_prev_id)
+2897: st.session_state['ultimo_lote_id'] = _lote_id
+2898: st.session_state['ultimo_lote_sha256'] = _sha_lote
+2901: if not _df_c.empty: marcar_huella_reportada(_r.get('ID_Tx'), _r.get('DIFERENCIA'), _r.get('ESTADO'))
+2933: st.session_state["_mapa_linea_sku_maestro"] = _lineas_maestro_gs
+3015: if "Bodega" in _df_c.columns:
+3016: _df_c = _df_c[_df_c["Bodega"].apply(norm_bod) == bod_norm]
+3017: _cols_show = [c for c in ["Periodo", "ID_Tx", "ID_TxATI", "Bodega", "Ubicacion", "COD_SKU", "DESCRIPCIÓN", "Q", "QSA_Teorico", "DIFERENCIA",
+3020: st.info("No hay registros cargados para revisar en esta bodega.")
+3032: c1, c2, c3 = st.columns(3)
+3034: c2.markdown(f"**Bodega:** `{bod_norm}`")
+3037: idx_b = resolver_col_bodega(nac_rows, bod_norm)
+3042: norm_mayus_limpio(r.get("COD_SKU", ""))
+3044: if (not str(r.get("Periodo", "")).strip() or str(r.get("Periodo", "")).strip() == periodo_act or (_ym and _ym in str(r.get("Periodo", "")).s
+3047: skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
+3048: mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
+3055: _ord_abc.get(mapa_abcxyz.get(s, {}).get("ABCXYZ", "CZ"), 9),
+3056: -float(mapa_abcxyz.get(s, {}).get("Score", 0.0)),
+3061: f_abc_col, f_lote_col, f_btn_col = st.columns([1.6, 1.8, 1.4])
+3069: skus_seg = [s for s in skus_ordenados_abcxyz if let_f in mapa_abcxyz.get(s, {}).get("ABCXYZ", "")]
+3071: skus_seg = [s for s in skus_ordenados_abcxyz if mapa_abcxyz.get(s, {}).get("ABCXYZ", "") == sel_seg_abc]
+3079: l_col_a, l_col_b = f_lote_col.columns([1, 1])
+3097: _b1, _b2 = f_btn_col.columns(2)
+3101: st.session_state["_sync_lote_idx_in"] = True
+3108: st.session_state["_sync_lote_idx_in"] = True
+3119: f"Guía SKU Bodega `{bod_norm}` ({rango_txt}) -> SKUs Lote: **{tot_teo_bod}** | "
+3120: f"Auditados: **{aud_bod_cnt}** | Pendientes: **{pend_bod_cnt}** | Universo Bodega: **{len(skus_base)}**"
+3125: if norm_bod(_r.get("Bodega","")).lstrip("0")==_b_cmp and es_computable_en_consolidado(_r):
+3126: _k=norm_mayus_limpio(_r.get("COD_SKU",""));
+3134: opts=['-- SELECCIONE O ESCANEE SKU --']+[f"{s} [{mapa_abcxyz.get(s,{}).get('ABCXYZ','CZ')} ] | {_tc(s)} {desc_map.get(s,'')}" for s in skus_
+3157: df_lote_tbl = construir_dataframe_abcxyz(skus_unicos, desc_map, mapa_abcxyz, ya_aud)
+3158: if "Estado_Conteo" in df_lote_tbl.columns: df_lote_tbl = df_lote_tbl[df_lote_tbl["Estado_Conteo"].astype(str).str.upper() != "CUADRADO (OK)"
+3161: ["Orden", "COD_SKU", "ABCXYZ", "Estado_Conteo", "Saldo_Bod", "Proveedor", "DESCRIPCIÓN"],
+3223: st.caption("Foto guardada. Si el código no se leyó automáticamente, escríbelo o pégalo en `COD_SKU`.")
+3229: c4, c5, c6 = st.columns([2.5, 1.5, 1])
+3232: sku_raw = c4.text_input("COD_SKU (MAYÚsCULAS):", key=f"sku_{bod_norm}_{cap_v}")
+3233: cod_sku = norm_mayus_limpio(sku_raw)
+3235: if cod_sku and st.session_state.get("sku_pend_scan") == cod_sku and not st.session_state.get("scan_confirmado_cant"):
+3237: f'<div class="scan-alert notranslate" translate="no">Código capturado: {html.escape(cod_sku)} — Ahora digita o ajusta la <u>Cantidad (Q)</u>
+3245: es_pend_scan_act = bool(cod_sku and st.session_state.get("sku_pend_scan") == cod_sku and not st.session_state.get("scan_confirmado_cant"))
+3255: if cod_sku and st.session_state.get("sku_pend_scan") == cod_sku:
+3267: r_m1, r_m2 = st.columns([2.2, 1.3])
+3285: es_scan_sin_cant = bool(cod_sku and st.session_state.get("sku_pend_scan") == cod_sku and q_efectiva == 0)
+3286: puede = st.session_state["per_abierto"] and ubic_valida and bool(cod_sku) and (q_efectiva != 0) and ok_rev and not es_scan_sin_cant
+3289: e_col1, e_col2, e_col3 = st.columns([2.2, 1.0, 1.8])
+3292: if e_col3.button("Añadir SKU a cola etiqueta", use_container_width=True, disabled=not bool(cod_sku), key="btn_add_etq_rapido"):
+3293: d_etq = dict_maestro.get(cod_sku, {}).get("DESCRIPCIÓN") or dict_maestro.get(cod_sku, {}).get("DESCRIPCION") or desc_map.get(cod_sku, "")
+3294: agregar_etiqueta_cola(cod_sku, d_etq, bod_norm, ubic, usuario_lbl=usuario, copias=copias_etq)
+3296: f"<b>Cola de etiquetas actualizada:</b> {html.escape(cod_sku)} ({int(copias_etq)} copia(s)) agregado para impresión A4."
+3305: if not cod_sku:
+3306: faltan.append("COD_SKU")
+3316: if cod_sku:
+3317: art = dict_maestro.get(cod_sku, {})
+3333: if row and row[0] and norm_mayus_limpio(row[0]) == cod_sku:
+3340: for c_i in MAPEO_BOD_COL.values()
+3347: if (not encontrado_nac or st_teo == 0.0) and (bod_norm, cod_sku) in teo_bod_sku_hist:
+3348: st_teo = max(st_teo, float(teo_bod_sku_hist[(bod_norm, cod_sku)]))
+3363: dt_abc_sku = mapa_abcxyz.get(cod_sku, {})
+3370: and norm_bod(r.get("Bodega", "")) == bod_norm
+3371: and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku
+3376: f"<b>COD_SKU:</b> {html.escape(cod_sku)} &nbsp;<span class='abcxyz-badge'>{html.escape(seg_sku_lbl)}</span>&nbsp; "
+3412: m1, m2 = st.columns(2)
+3436: firma_actual = f"{periodo_act}|{bod_norm}|{cod_sku}|{ubic}|{q_reg}"
+3447: art = dict_maestro.get(cod_sku, {})
+3464: if row and row[0] and norm_mayus_limpio(row[0]) == cod_sku:
+3469: if (not encontrado_nac_r or st_teo_r == 0.0) and (bod_norm, cod_sku) in teo_bod_sku_hist:
+3470: _hist_v = float(teo_bod_sku_hist[(bod_norm, cod_sku)])
+3489: and norm_bod(r.get("Bodega", "")) == bod_norm
+3490: and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku
+3497: _firma_envio = f"{periodo_act}|{bod_norm}|{cod_sku}|{q_reg}|{motivo.strip()}"
+3517: _k_dup = f"{periodo_act}|{bod_norm}|{norm_mayus_limpio(ubic)}|{cod_sku}|{round(float(q_reg), 4)}"
+3518: _d_prev = [r for r in regs_respaldo_all if str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm an
+3520: _tx_p = str(_d_prev[-1].get("ID_Tx", "sin ID_Tx"))
+3522: st.warning(f"Registro duplicado: ya existe un ingreso ({_tx_p} {_hr_p}) para Bodega {bod_norm}, Ubicación {ubic}, SKU {cod_sku} y Q={q_reg}.
+3533: cod_sku,
+3534: st.session_state.get("_mapa_linea_sku_maestro", {}),
+3538: abc_r = mapa_abcxyz.get(cod_sku, {}).get("ABCXYZ", "CZ")
+3541: "ID_Tx": tx_id_nuevo,
+3545: "Bodega": bod_norm,
+3547: "COD_SKU": cod_sku,
+3550: "BOD/SKU": f"{bod_norm}-{cod_sku}",
+3567: agregar_etiqueta_cola(cod_sku, desc_r, bod_norm, ubic, usuario_lbl=usuario, copias=copias_etq)
+3568: consolidar_estado_sku_en_json(periodo_act, bod_norm, cod_sku, st_teo_r)
+3570: _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("
+3579: f"Bodega: {html.escape(bod_norm)} | SKU: {html.escape(cod_sku)} [{html.escape(abc_r)}] | "
+3586: f"Bodega: {html.escape(bod_norm)} | SKU: {html.escape(cod_sku)} [{html.escape(abc_r)}] | "
+3601: prev_df = df_rep.copy() if not df_rep.empty else pd.DataFrame(columns=COLS_REP)
+3602: if not prev_df.empty and "COD_SKU" in prev_df.columns:
+3603: if "ABCXYZ" not in prev_df.columns: prev_df["ABCXYZ"] = ""
+3604: prev_df["ABCXYZ"] = prev_df.apply(lambda r: r["ABCXYZ"] if str(r.get("ABCXYZ","")).strip() else mapa_abcxyz.get(str(r.get("COD_SKU","") or "
+3605: if not prev_df.empty and str(st.session_state.get("rol_act", "")).lower() == "custodio" and "Bodega" in prev_df.columns:
+3606: prev_df = prev_df[prev_df["Bodega"].apply(norm_bod) == bod_norm].copy()
+3607: render_tabla_segura(prev_df.iloc[::-1], ["Timestamp", "Bodega", "COD_SKU", "ABCXYZ", "Q", "DIFERENCIA", "ESTADO", "Estado_Reverso"], max_fil
+3618: ] if not df_base_rep.empty else pd.DataFrame(columns=COLS_REP)
+3619: if es_admin and not df_base_rep.empty and "Estado_Auditoria" in df_base_rep.columns:
+3620: _cuar_df = df_base_rep[(df_base_rep["Estado_Auditoria"] == "POR AUTORIZAR (CUARENTENA)") & (df_base_rep["DIFERENCIA"].apply(lambda x: num_es
+3623: _opts_cuar = list(dict.fromkeys([f"{str(r.get('Periodo','')).strip()} | {norm_bod(r.get('Bodega',''))} | {norm_mayus_limpio(r.get('COD_SKU',
+3646: render_tabla_segura(_cuar_df.iloc[::-1], [col for col in ["Periodo", "Bodega", "COD_SKU", "DESCRIPCIÓN", "Q", "QSA_Teorico", "DIFERENCIA", "
+3652: ["ID_Tx", "Timestamp", "Periodo", "Bodega", "COD_SKU", "Q", "QSA_Teorico", "COSTO UNITARIO", "Correo_Usuario", "Motivo"],
+3655: lista_tx_pend = [norm_mayus_limpio(x) for x in pend_rev_df["ID_Tx"].tolist() if norm_mayus_limpio(x)]
+3658: r_col1, r_col2 = st.columns(2)
+3678: f"**Filtros:** Periodo `{f_per}` | Bodega `{f_bod}` | Ciudad `{f_ciu}` | Custodio `{f_cus}` | SKU `{f_sku}` | Prov `{f_prv}`"
+3685: st.warning(f"Hay {len(df_base_rep)} fila(s) base disponibles pero 0 con el filtro actual (`Periodo: {f_per}`, `Bodega: {f_bod}`, `Ciudad: {f
+3698: k1, k2, k3, k4, k5 = st.columns(5)
+3700: k2.metric("SKUs Únicos Contados", fmt_miles_comas(df_sku_rep["COD_SKU"].nunique() if not df_sku_rep.empty else 0, 0))
+3709: df_bod_av = construir_resumen_bodega(df_rep, nac_rows, muestreo=muestreo_rep, bodega_filtro=f_bod)
+3711: _aut_b = df_rep[df_rep["Estado_Auditoria"].astype(str).str.strip().str.upper() == "AUTORIZADO"].groupby("Bodega")["COD_SKU"].nunique().to_di
+3712: _dv = df_bod_av.assign(Autorizados=df_bod_av["Bodega"].map(lambda b: int(_aut_b.get(b, 0))))[["Bodega", "SKU_Teoricos", "SKU_Contados", "Ava
+3713: st.markdown("**Avance por Bodega para Custodios**")
+3714: render_tabla_segura(_dv, list(_dv.columns), max_filas=20)
+3715: if "Correo_Usuario" in df_rep.columns and not df_rep.empty:
+3717: _da = df_rep.assign(_ts=_tc).groupby("Correo_Usuario", as_index=False).agg(Bodegas=("Bodega", lambda x: ", ".join(sorted(set(str(v) for v in
+3722: render_tabla_segura(_da[["Correo_Usuario", "Estado_Login", "Bodegas", "Tx_Total", "Ultimo_Registro"]], ["Correo_Usuario", "Estado_Login", "B
+3731: .agg(Transacciones=("ID_Tx", "count"), Unidades_Q=("Q", "sum"))
+3738: .agg(SKUs=("COD_SKU", "count"), Costo_Dif_Neto=("Costo_Dif_Neto", "sum"))
+3744: st.markdown("#### Matriz de Avance y Valoración Total por Bodega")
+3748: ["Bodega", "SKU_Teoricos", "SKU_Contados", "SKU_Pendientes", "Avance_Pct", "Tx", "Cantidad_Q", "QSA_Teorico_Tot", "Diferencia_Q_Tot", "Sobra
+3755: ["Periodo", "Ciudad", "Bodega", "COD_SKU", "ABCXYZ", "DESCRIPCIÓN", "PROVEEDOR", "Tx_Count", "Q_Neta", "QSA_Teorico", "Diferencia_Neta", "Es
+3761: ["ID_Tx", "Timestamp", "Correo_Usuario", "Ciudad", "Bodega", "PROVEEDOR", "COD_SKU", "ABCXYZ", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "
+3767: st.caption("Diseño centrado: `DESCRIPCIÓN` arriba + código de barras `CODE 128` al centro + `COD_SKU` abajo + bodega en negrita inferior izq
+3768: ec1, ec2, ec3, ec4 = st.columns([2.2, 1.0, 1.0, 1.4])
+3769: sku_etq_man = norm_mayus_limpio(ec1.text_input("Agregar COD_SKU a cola:", key="sku_etq_man_in"))
+3781: skus_filt = sorted([s for s in df_rep["COD_SKU"].unique() if s])
+3783: f_et1, f_et2 = st.columns([3, 1.5])
+3795: render_tabla_segura(pd.DataFrame(cola_act), ["DESCRIPCION", "COD_SKU", "BODEGA"], max_filas=60)
+3822: if 'Timestamp' in _df_m.columns:
+3824: _col_aut = next((c for c in ['AUTORIZADO', 'Autorizado', 'Estado_Autorizacion', 'AUTORIZACION'] if c in _df_m.columns), None)
+3828: _mask_sq = _df_m['ESTADO'].astype(str).str.strip().str.upper().isin(['CUADRADO (OK)', 'CUADRADO', 'OK']) if 'ESTADO' in _df_m.columns else p
+3830: if not _df_sq.empty and all(c in _df_sq.columns for c in ['Bodega', 'COD_SKU']):
+3831: _df_sq = _df_sq.drop_duplicates(subset=['Bodega', 'COD_SKU'], keep='last')
+3833: _df_sq['_huella_micro'] = _df_sq.apply(lambda r: '::'.join([norm_bod(r.get('Bodega', '')), norm_mayus_limpio(r.get('COD_SKU', '')), str(r.ge
+3837: _df_pend = pd.DataFrame(columns=list(_df_sq.columns) + ['_huella_micro'])
+3838: _df_ya = pd.DataFrame(columns=list(_df_sq.columns) + ['_huella_micro'])
+3839: _c1, _c2 = st.columns(2)
+3844: _cols_m = [c for c in ['Periodo', 'Timestamp', 'Bodega', 'COD_SKU', 'Q', 'QSA_Teorico', 'DIFERENCIA', 'ESTADO'] if c in _df_exp_m.columns]
+3861: st.markdown(f"### Reporte de LOGS (`{PESTANA_LOGS_GS}` -> Columnas `A:C`)")
+3864: lcol1, lcol2, lcol3 = st.columns([1.6, 1.4, 2])
+3884: if c_l not in df_logs.columns:

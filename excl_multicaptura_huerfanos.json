@@ -1,0 +1,66 @@
+{
+  "generated_at": "2026-12-26T02:11:16.401473",
+  "hoja": "Data Fons Consolidado - Toma Fisica",
+  "rule": "REVISAR_MULTICAPTURA_N1_DUPLICADO_HUERFANO",
+  "count": 7,
+  "ids_tx": [
+    "TX-20261202141607",
+    "TX-20261202142207",
+    "TX-20261202142411",
+    "TX-20261202142613",
+    "TX-20261202143045",
+    "TX-20261202144947",
+    "TX-20261202152457"
+  ],
+  "records": [
+    {
+      "id_tx": "TX-20261202141607",
+      "bod_sku": "01-0090500502",
+      "estado": "CUADRADO (OK)",
+      "tm_micro": "REVISAR_MULTICAPTURA",
+      "diferencia": 0
+    },
+    {
+      "id_tx": "TX-20261202142207",
+      "bod_sku": "01-KEGIH125",
+      "estado": "CUADRADO (OK)",
+      "tm_micro": "REVISAR_MULTICAPTURA",
+      "diferencia": 0
+    },
+    {
+      "id_tx": "TX-20261202142411",
+      "bod_sku": "01-KBGUF063",
+      "estado": "CUADRADO (OK)",
+      "tm_micro": "REVISAR_MULTICAPTURA",
+      "diferencia": 0
+    },
+    {
+      "id_tx": "TX-20261202142613",
+      "bod_sku": "01-9082000002",
+      "estado": "CUADRADO (OK)",
+      "tm_micro": "REVISAR_MULTICAPTURA",
+      "diferencia": 0
+    },
+    {
+      "id_tx": "TX-20261202143045",
+      "bod_sku": "03-2022006",
+      "estado": "CUADRADO (OK)",
+      "tm_micro": "REVISAR_MULTICAPTURA",
+      "diferencia": 0
+    },
+    {
+      "id_tx": "TX-20261202144947",
+      "bod_sku": "03-W0970530023",
+      "estado": "CUADRADO (OK)",
+      "tm_micro": "REVISAR_MULTICAPTURA",
+      "diferencia": 0
+    },
+    {
+      "id_tx": "TX-20261202152457",
+      "bod_sku": "03-8911100008",
+      "estado": "CUADRADO (OK)",
+      "tm_micro": "REVISAR_MULTICAPTURA",
+      "diferencia": 0
+    }
+  ]
+}

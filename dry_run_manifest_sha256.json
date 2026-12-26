@@ -1,0 +1,17 @@
+﻿[
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "42FDB152FEDE8473D413630FE4085E7299EFC7DDB1B176C192AC4AC65ACCD6E4",
+        "Path":  "C:\\Users\\hp\\TomaFisica_Oficial_GitHub\\dry_run_pos_gs.json"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "9DF12109C035E89D4F34CC40195F0052432664E665DC5D170E0E5C64ECA891C6",
+        "Path":  "C:\\Users\\hp\\TomaFisica_Oficial_GitHub\\dry_run_conciliados.json"
+    },
+    {
+        "Algorithm":  "SHA256",
+        "Hash":  "FD07D58339579A607AD68D154809E1D9DB2F63271E72887BAD8CE458D8F19CA5",
+        "Path":  "C:\\Users\\hp\\TomaFisica_Oficial_GitHub\\dry_run_revision.json"
+    }
+]
