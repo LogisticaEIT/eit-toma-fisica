@@ -1,0 +1,62 @@
+[
+  {
+    "ID_TxATI": "TX-20261209150311-973-56",
+    "COD_SKU": "5002000005",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -0.6,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.6
+  },
+  {
+    "ID_TxATI": "TX-20261223104102-807-07",
+    "COD_SKU": "2104005",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -0.6,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.6
+  },
+  {
+    "ID_TxATI": "TX-20261208112733-791-01",
+    "COD_SKU": "2111001",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -0.7,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.7
+  },
+  {
+    "ID_TxATI": "TX-20261223104627-615-13",
+    "COD_SKU": "2L08004",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -0.71,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.71
+  },
+  {
+    "ID_TxATI": "TX-20261202151304",
+    "COD_SKU": "8900000008",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "03",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 0.7445,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.7445
+  },
+  {
+    "ID_TxATI": "TX-20261209152012-194-68",
+    "COD_SKU": "2111002",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "03",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 0.98,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.98
+  }
+]

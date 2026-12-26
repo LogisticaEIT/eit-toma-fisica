@@ -1,0 +1,922 @@
+[
+  {
+    "ID_TxATI": "TX-20261204141901-699-03",
+    "COD_SKU": "C.PRO.10X8.A",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -17,
+    "COSTO_DIF": 0,
+    "abs_dif": 17.0,
+    "abs_cdif": 0.0
+  },
+  {
+    "ID_TxATI": "TX-20261202180527",
+    "COD_SKU": "2102002",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "05",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 0.3454,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.3454
+  },
+  {
+    "ID_TxATI": "TX-20261202193812-110-01",
+    "COD_SKU": "2102002",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "05",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 0.3454,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.3454
+  },
+  {
+    "ID_TxATI": "TX-20261208171739-942-07",
+    "COD_SKU": "ID50.SDA",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -18,
+    "COSTO_DIF": -0.54,
+    "abs_dif": 18.0,
+    "abs_cdif": 0.54
+  },
+  {
+    "ID_TxATI": "TX-20261209150311-973-56",
+    "COD_SKU": "5002000005",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -0.6,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.6
+  },
+  {
+    "ID_TxATI": "TX-20261223104102-807-07",
+    "COD_SKU": "2104005",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -0.6,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.6
+  },
+  {
+    "ID_TxATI": "TX-20261208112733-791-01",
+    "COD_SKU": "2111001",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -0.7,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.7
+  },
+  {
+    "ID_TxATI": "TX-20261223104627-615-13",
+    "COD_SKU": "2L08004",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -0.71,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.71
+  },
+  {
+    "ID_TxATI": "TX-20261202151304",
+    "COD_SKU": "8900000008",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "03",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 0.7445,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.7445
+  },
+  {
+    "ID_TxATI": "TX-20261208153830-457-05",
+    "COD_SKU": "2102006",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -0.95,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.95
+  },
+  {
+    "ID_TxATI": "TX-20261209152012-194-68",
+    "COD_SKU": "2111002",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "03",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 0.98,
+    "abs_dif": 1.0,
+    "abs_cdif": 0.98
+  },
+  {
+    "ID_TxATI": "TX-20261203171320-724-09",
+    "COD_SKU": "0090400800",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -2,
+    "COSTO_DIF": -1.06,
+    "abs_dif": 2.0,
+    "abs_cdif": 1.06
+  },
+  {
+    "ID_TxATI": "TX-20261216165648-956-17",
+    "COD_SKU": "ID40.ADVU",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -30,
+    "COSTO_DIF": -1.2,
+    "abs_dif": 30.0,
+    "abs_cdif": 1.2
+  },
+  {
+    "ID_TxATI": "TX-20261202162420",
+    "COD_SKU": "5523000005",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -1.2102,
+    "abs_dif": 1.0,
+    "abs_cdif": 1.2102
+  },
+  {
+    "ID_TxATI": "TX-20261202150137",
+    "COD_SKU": "5711100005",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -1.3383,
+    "abs_dif": 1.0,
+    "abs_cdif": 1.3383
+  },
+  {
+    "ID_TxATI": "TX-20261202150825",
+    "COD_SKU": "8911100009",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -1.4069,
+    "abs_dif": 1.0,
+    "abs_cdif": 1.4069
+  },
+  {
+    "ID_TxATI": "TX-20261203172721-585-09",
+    "COD_SKU": "5700000003",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -2,
+    "COSTO_DIF": -1.42,
+    "abs_dif": 2.0,
+    "abs_cdif": 1.42
+  },
+  {
+    "ID_TxATI": "TX-20261208172049-444-08",
+    "COD_SKU": "A0305081",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -17,
+    "COSTO_DIF": -1.53,
+    "abs_dif": 17.0,
+    "abs_cdif": 1.53
+  },
+  {
+    "ID_TxATI": "TX-20261209152403-410-73",
+    "COD_SKU": "2001019",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -1.55,
+    "abs_dif": 1.0,
+    "abs_cdif": 1.55
+  },
+  {
+    "ID_TxATI": "TX-20261208170931-345-01",
+    "COD_SKU": "2L34013",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "05",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 1.6,
+    "abs_dif": 1.0,
+    "abs_cdif": 1.6
+  },
+  {
+    "ID_TxATI": "TX-20261214170531-865-03",
+    "COD_SKU": "ID40.SDA",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -61,
+    "COSTO_DIF": -1.83,
+    "abs_dif": 61.0,
+    "abs_cdif": 1.83
+  },
+  {
+    "ID_TxATI": "TX-20261204124735-953-04",
+    "COD_SKU": "ID20.ADVU",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -100,
+    "COSTO_DIF": -2,
+    "abs_dif": 100.0,
+    "abs_cdif": 2.0
+  },
+  {
+    "ID_TxATI": "TX-20261214144735-212-12",
+    "COD_SKU": "5511100010",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "03",
+    "DIFERENCIA": 2,
+    "COSTO_DIF": 2.38,
+    "abs_dif": 2.0,
+    "abs_cdif": 2.38
+  },
+  {
+    "ID_TxATI": "TX-20261208124508-821-02",
+    "COD_SKU": "2L34008",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "03",
+    "DIFERENCIA": 2,
+    "COSTO_DIF": 3,
+    "abs_dif": 2.0,
+    "abs_cdif": 3.0
+  },
+  {
+    "ID_TxATI": "TX-20261224131033-073-04",
+    "COD_SKU": "2104006",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -3,
+    "COSTO_DIF": -3.63,
+    "abs_dif": 3.0,
+    "abs_cdif": 3.63
+  },
+  {
+    "ID_TxATI": "TX-20261209140516-657-07",
+    "COD_SKU": "5002000029",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -4,
+    "COSTO_DIF": -4,
+    "abs_dif": 4.0,
+    "abs_cdif": 4.0
+  },
+  {
+    "ID_TxATI": "TX-20261209141309-481-13",
+    "COD_SKU": "8911100018",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -2,
+    "COSTO_DIF": -4.3,
+    "abs_dif": 2.0,
+    "abs_cdif": 4.3
+  },
+  {
+    "ID_TxATI": "TX-20261224131313-488-05",
+    "COD_SKU": "EI.2102009",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -4.47,
+    "abs_dif": 1.0,
+    "abs_cdif": 4.47
+  },
+  {
+    "ID_TxATI": "TX-20261210102258-822-03",
+    "COD_SKU": "9800101",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -4.74,
+    "abs_dif": 1.0,
+    "abs_cdif": 4.74
+  },
+  {
+    "ID_TxATI": "TX-20261203171906-493-12",
+    "COD_SKU": "AG074013675P",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "01",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 5.66,
+    "abs_dif": 1.0,
+    "abs_cdif": 5.66
+  },
+  {
+    "ID_TxATI": "TX-20261223121541-826-12",
+    "COD_SKU": "081823FS",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "05",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 5.75,
+    "abs_dif": 1.0,
+    "abs_cdif": 5.75
+  },
+  {
+    "ID_TxATI": "TX-20261223122023-140-13",
+    "COD_SKU": "0008135",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -5.86,
+    "abs_dif": 1.0,
+    "abs_cdif": 5.86
+  },
+  {
+    "ID_TxATI": "TX-20261202145131",
+    "COD_SKU": "PEM1421",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -2,
+    "COSTO_DIF": -6.598,
+    "abs_dif": 2.0,
+    "abs_cdif": 6.598
+  },
+  {
+    "ID_TxATI": "TX-20261203164023-995-02",
+    "COD_SKU": "TBPU00640AZ",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -14,
+    "COSTO_DIF": -6.69,
+    "abs_dif": 14.0,
+    "abs_cdif": 6.69
+  },
+  {
+    "ID_TxATI": "TX-20261209151935-404-67",
+    "COD_SKU": "0606500004",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -2,
+    "COSTO_DIF": -7.24,
+    "abs_dif": 2.0,
+    "abs_cdif": 7.24
+  },
+  {
+    "ID_TxATI": "TX-20261224115333-438-06",
+    "COD_SKU": "W0970050003",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "5V",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 7.96,
+    "abs_dif": 1.0,
+    "abs_cdif": 7.96
+  },
+  {
+    "ID_TxATI": "TX-20261224091635-944-16",
+    "COD_SKU": "5090000004",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -8.14,
+    "abs_dif": 1.0,
+    "abs_cdif": 8.14
+  },
+  {
+    "ID_TxATI": "TX-20261209172345-471-11",
+    "COD_SKU": "A0100612",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -20,
+    "COSTO_DIF": -8.4,
+    "abs_dif": 20.0,
+    "abs_cdif": 8.4
+  },
+  {
+    "ID_TxATI": "TX-20261202143715",
+    "COD_SKU": "TBPU01080AZ",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "03",
+    "DIFERENCIA": 10,
+    "COSTO_DIF": 8.787,
+    "abs_dif": 10.0,
+    "abs_cdif": 8.787
+  },
+  {
+    "ID_TxATI": "TX-20261209145036-876-45",
+    "COD_SKU": "T30060.B32",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -10,
+    "abs_dif": 1.0,
+    "abs_cdif": 10.0
+  },
+  {
+    "ID_TxATI": "TX-20261216163539-005-01",
+    "COD_SKU": "A0305094",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -205,
+    "COSTO_DIF": -10.25,
+    "abs_dif": 205.0,
+    "abs_cdif": 10.25
+  },
+  {
+    "ID_TxATI": "TX-20261224130736-118-02",
+    "COD_SKU": "9082000001",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -12,
+    "COSTO_DIF": -10.8,
+    "abs_dif": 12.0,
+    "abs_cdif": 10.8
+  },
+  {
+    "ID_TxATI": "TX-20261204122913-185-02",
+    "COD_SKU": "VTU0100000000",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -220,
+    "COSTO_DIF": -11,
+    "abs_dif": 220.0,
+    "abs_cdif": 11.0
+  },
+  {
+    "ID_TxATI": "TX-20261209152331-806-72",
+    "COD_SKU": "9031301C",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -11.2,
+    "abs_dif": 1.0,
+    "abs_cdif": 11.2
+  },
+  {
+    "ID_TxATI": "TX-20261204124745-235-05",
+    "COD_SKU": "ID20.ADVU",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "01",
+    "DIFERENCIA": 630,
+    "COSTO_DIF": 12.6,
+    "abs_dif": 630.0,
+    "abs_cdif": 12.6
+  },
+  {
+    "ID_TxATI": "TX-20261214170303-475-01",
+    "COD_SKU": "5711100012",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -5,
+    "COSTO_DIF": -13.5,
+    "abs_dif": 5.0,
+    "abs_cdif": 13.5
+  },
+  {
+    "ID_TxATI": "TX-20261209125457-880-02",
+    "COD_SKU": "7401",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -13.6,
+    "abs_dif": 1.0,
+    "abs_cdif": 13.6
+  },
+  {
+    "ID_TxATI": "TX-20261209125635-207-03",
+    "COD_SKU": "2L22004",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -6,
+    "COSTO_DIF": -13.62,
+    "abs_dif": 6.0,
+    "abs_cdif": 13.62
+  },
+  {
+    "ID_TxATI": "TX-20261214143848-070-09",
+    "COD_SKU": "9013000001",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -2,
+    "COSTO_DIF": -14.16,
+    "abs_dif": 2.0,
+    "abs_cdif": 14.16
+  },
+  {
+    "ID_TxATI": "TX-20261202193217-397-01",
+    "COD_SKU": "2102002",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -45,
+    "COSTO_DIF": -15.543,
+    "abs_dif": 45.0,
+    "abs_cdif": 15.543
+  },
+  {
+    "ID_TxATI": "TX-20261224130915-738-03",
+    "COD_SKU": "9082000002",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -19,
+    "COSTO_DIF": -18.81,
+    "abs_dif": 19.0,
+    "abs_cdif": 18.81
+  },
+  {
+    "ID_TxATI": "TX-20261224120343-335-07",
+    "COD_SKU": "P670",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -24.9,
+    "abs_dif": 1.0,
+    "abs_cdif": 24.9
+  },
+  {
+    "ID_TxATI": "TX-20261208164236-018-01",
+    "COD_SKU": "9531001",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -28.48,
+    "abs_dif": 1.0,
+    "abs_cdif": 28.48
+  },
+  {
+    "ID_TxATI": "TX-20261222162706-286-01",
+    "COD_SKU": "030393.0001.000",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "5V",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 30.1,
+    "abs_dif": 1.0,
+    "abs_cdif": 30.1
+  },
+  {
+    "ID_TxATI": "TX-20261222154211-365-04",
+    "COD_SKU": "7020012100",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -30.44,
+    "abs_dif": 1.0,
+    "abs_cdif": 30.44
+  },
+  {
+    "ID_TxATI": "TX-20261222142727-087-02",
+    "COD_SKU": "7061010130",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "01",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 31.15,
+    "abs_dif": 1.0,
+    "abs_cdif": 31.15
+  },
+  {
+    "ID_TxATI": "TX-20261203171613-466-03",
+    "COD_SKU": "C.SIX.10X8.N",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -60,
+    "COSTO_DIF": -33,
+    "abs_dif": 60.0,
+    "abs_cdif": 33.0
+  },
+  {
+    "ID_TxATI": "TX-20261202141400",
+    "COD_SKU": "0090800502",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "01",
+    "DIFERENCIA": 6,
+    "COSTO_DIF": 40.623599999999996,
+    "abs_dif": 6.0,
+    "abs_cdif": 40.623599999999996
+  },
+  {
+    "ID_TxATI": "TX-20261222150344-362-19",
+    "COD_SKU": "708203I1",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "05",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 42.27,
+    "abs_dif": 1.0,
+    "abs_cdif": 42.27
+  },
+  {
+    "ID_TxATI": "TX-20261224122749-238-13",
+    "COD_SKU": "P659",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "05",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 45.39,
+    "abs_dif": 1.0,
+    "abs_cdif": 45.39
+  },
+  {
+    "ID_TxATI": "TX-20261214111253-849-16",
+    "COD_SKU": "PEM1404",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -13,
+    "COSTO_DIF": -51.22,
+    "abs_dif": 13.0,
+    "abs_cdif": 51.22
+  },
+  {
+    "ID_TxATI": "TX-20261203170358-504-04",
+    "COD_SKU": "0090400702N",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -2,
+    "COSTO_DIF": -55.42,
+    "abs_dif": 2.0,
+    "abs_cdif": 55.42
+  },
+  {
+    "ID_TxATI": "TX-20261222151923-975-22",
+    "COD_SKU": "7010022100",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -2,
+    "COSTO_DIF": -63.78,
+    "abs_dif": 2.0,
+    "abs_cdif": 63.78
+  },
+  {
+    "ID_TxATI": "TX-20261224135633-615-15",
+    "COD_SKU": "Q804.ZR",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -9,
+    "COSTO_DIF": -67.05,
+    "abs_dif": 9.0,
+    "abs_cdif": 67.05
+  },
+  {
+    "ID_TxATI": "TX-20261222142832-292-03",
+    "COD_SKU": "7061010110",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "01",
+    "DIFERENCIA": 2,
+    "COSTO_DIF": 69.38,
+    "abs_dif": 2.0,
+    "abs_cdif": 69.38
+  },
+  {
+    "ID_TxATI": "TX-20261222142916-255-04",
+    "COD_SKU": "7061020212",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "01",
+    "DIFERENCIA": 1,
+    "COSTO_DIF": 77.3,
+    "abs_dif": 1.0,
+    "abs_cdif": 77.3
+  },
+  {
+    "ID_TxATI": "TX-20261222145234-108-13",
+    "COD_SKU": "7010001300",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -3,
+    "COSTO_DIF": -77.73,
+    "abs_dif": 3.0,
+    "abs_cdif": 77.73
+  },
+  {
+    "ID_TxATI": "TX-20261202151108",
+    "COD_SKU": "0090800502",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -12,
+    "COSTO_DIF": -81.24719999999999,
+    "abs_dif": 12.0,
+    "abs_cdif": 81.24719999999999
+  },
+  {
+    "ID_TxATI": "TX-20261224115619-485-96",
+    "COD_SKU": "9023500001",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -5,
+    "COSTO_DIF": -81.65,
+    "abs_dif": 5.0,
+    "abs_cdif": 81.65
+  },
+  {
+    "ID_TxATI": "TX-20261202145840",
+    "COD_SKU": "5511100009",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -100,
+    "COSTO_DIF": -86.11999999999999,
+    "abs_dif": 100.0,
+    "abs_cdif": 86.11999999999999
+  },
+  {
+    "ID_TxATI": "TX-20261222172525-202-06",
+    "COD_SKU": "D20980",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -3,
+    "COSTO_DIF": -88.86,
+    "abs_dif": 3.0,
+    "abs_cdif": 88.86
+  },
+  {
+    "ID_TxATI": "TX-20261224123136-017-13",
+    "COD_SKU": "9013000002",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -9,
+    "COSTO_DIF": -93.06,
+    "abs_dif": 9.0,
+    "abs_cdif": 93.06
+  },
+  {
+    "ID_TxATI": "TX-20261203161124-682-01",
+    "COD_SKU": "050526.0000.415",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -12,
+    "COSTO_DIF": -99.96,
+    "abs_dif": 12.0,
+    "abs_cdif": 99.96
+  },
+  {
+    "ID_TxATI": "TX-20261223085042-820-01",
+    "COD_SKU": "NVA2020",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -3,
+    "COSTO_DIF": -109.59,
+    "abs_dif": 3.0,
+    "abs_cdif": 109.59
+  },
+  {
+    "ID_TxATI": "TX-20261222142632-362-01",
+    "COD_SKU": "7062020112",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "01",
+    "DIFERENCIA": 2,
+    "COSTO_DIF": 112.6,
+    "abs_dif": 2.0,
+    "abs_cdif": 112.6
+  },
+  {
+    "ID_TxATI": "TX-20261224125423-474-42",
+    "COD_SKU": "9070000001",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -7,
+    "COSTO_DIF": -119.98,
+    "abs_dif": 7.0,
+    "abs_cdif": 119.98
+  },
+  {
+    "ID_TxATI": "TX-20261208154645-213-17",
+    "COD_SKU": "DHE.0714.X.B3",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -120.66,
+    "abs_dif": 1.0,
+    "abs_cdif": 120.66
+  },
+  {
+    "ID_TxATI": "TX-20261202150356",
+    "COD_SKU": "8911100009",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -101,
+    "COSTO_DIF": -142.0969,
+    "abs_dif": 101.0,
+    "abs_cdif": 142.0969
+  },
+  {
+    "ID_TxATI": "TX-20261222165944-412-04",
+    "COD_SKU": "D15992",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -4,
+    "COSTO_DIF": -152,
+    "abs_dif": 4.0,
+    "abs_cdif": 152.0
+  },
+  {
+    "ID_TxATI": "TX-20261223095104-679-02",
+    "COD_SKU": "7073030731",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -2,
+    "COSTO_DIF": -179.12,
+    "abs_dif": 2.0,
+    "abs_cdif": 179.12
+  },
+  {
+    "ID_TxATI": "TX-20261224092743-242-26",
+    "COD_SKU": "708203O1",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "03",
+    "DIFERENCIA": 5,
+    "COSTO_DIF": 204.25,
+    "abs_dif": 5.0,
+    "abs_cdif": 204.25
+  },
+  {
+    "ID_TxATI": "TX-20261224110449-011-65",
+    "COD_SKU": "637001401P",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -214.19,
+    "abs_dif": 1.0,
+    "abs_cdif": 214.19
+  },
+  {
+    "ID_TxATI": "TX-20261202161211",
+    "COD_SKU": "5523000005",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -196,
+    "COSTO_DIF": -237.1992,
+    "abs_dif": 196.0,
+    "abs_cdif": 237.1992
+  },
+  {
+    "ID_TxATI": "TX-20261224124048-540-22",
+    "COD_SKU": "1426056M0",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -6,
+    "COSTO_DIF": -302.64,
+    "abs_dif": 6.0,
+    "abs_cdif": 302.64
+  },
+  {
+    "ID_TxATI": "TX-20261202145345",
+    "COD_SKU": "2L34013",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -250,
+    "COSTO_DIF": -400.175,
+    "abs_dif": 250.0,
+    "abs_cdif": 400.175
+  },
+  {
+    "ID_TxATI": "TX-20261204100900-819-02",
+    "COD_SKU": "060624",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -40,
+    "COSTO_DIF": -457.2,
+    "abs_dif": 40.0,
+    "abs_cdif": 457.2
+  },
+  {
+    "ID_TxATI": "TX-20261208172230-574-05",
+    "COD_SKU": "1426056",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -25,
+    "COSTO_DIF": -1076.25,
+    "abs_dif": 25.0,
+    "abs_cdif": 1076.25
+  },
+  {
+    "ID_TxATI": "TX-20261204124400-098-02",
+    "COD_SKU": "9013000008",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "01",
+    "DIFERENCIA": 21,
+    "COSTO_DIF": 1569.75,
+    "abs_dif": 21.0,
+    "abs_cdif": 1569.75
+  },
+  {
+    "ID_TxATI": "TX-20261214170413-000-01",
+    "COD_SKU": "KC1045.110X110",
+    "ESTADO": "FALTANTE",
+    "Bodega": "01",
+    "DIFERENCIA": -10,
+    "COSTO_DIF": -2350,
+    "abs_dif": 10.0,
+    "abs_cdif": 2350.0
+  },
+  {
+    "ID_TxATI": "TX-20261203171608-805-02",
+    "COD_SKU": "4684009",
+    "ESTADO": "SOBRANTE",
+    "Bodega": "05",
+    "DIFERENCIA": 72,
+    "COSTO_DIF": 5873.04,
+    "abs_dif": 72.0,
+    "abs_cdif": 5873.04
+  },
+  {
+    "ID_TxATI": "TX-20261203164732-731-01",
+    "COD_SKU": "W0970530052",
+    "ESTADO": "FALTANTE",
+    "Bodega": "05",
+    "DIFERENCIA": -1,
+    "COSTO_DIF": -9126,
+    "abs_dif": 1.0,
+    "abs_cdif": 9126.0
+  },
+  {
+    "ID_TxATI": "TX-20261203163636-251-01",
+    "COD_SKU": "050560.0000.415",
+    "ESTADO": "FALTANTE",
+    "Bodega": "03",
+    "DIFERENCIA": -25,
+    "COSTO_DIF": -205175,
+    "abs_dif": 25.0,
+    "abs_cdif": 205175.0
+  }
+]

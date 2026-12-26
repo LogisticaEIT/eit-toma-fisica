@@ -972,8 +972,35 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
         and norm_bod(r.get("Bodega", "")) == bod_s
         and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
     ]
+    if not act:
+        for _fb_name in ("snap_rw_audit.json", "helper_nac_cierre.json"):
+            _fb_path = Path(_fb_name)
+            if not _fb_path.exists():
+                continue
+            try:
+                _fb_data = json.loads(_fb_path.read_text(encoding="utf-8", errors="replace"))
+            except Exception:
+                continue
+            _fb_rows = _fb_data if isinstance(_fb_data, list) else _fb_data.get("registros", _fb_data.get("items", []))
+            act = [
+                dict(r)
+                for r in _fb_rows
+                if isinstance(r, dict)
+                and str(r.get("Periodo", "")).strip() == per_s
+                and norm_bod(r.get("Bodega", "")) == bod_s
+                and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
+            ]
+            if act:
+                for _r in act:
+                    _r["Estado_Auditoria"] = "AUTORIZADO"
+                    _mp = str(_r.get("Motivo", "") or "").strip()
+                    if nota not in _mp:
+                        _r["Motivo"] = f"{_mp} {nota}".strip()
+                break
+    if not act:
+        return False, f"Sin registros locales para {per_s} | Bod {bod_s} | SKU {sku_s} (0/0)"
     ok_n = sum(1 for rg in act if enviar_gs(rg, modo_dup="sobreescribir")[0])
-    return True, f"Autorizado y enviado a GS ({ok_n}/{len(act)}) por {usr_f}"
+    return (ok_n > 0), f"Autorizado y enviado a GS ({ok_n}/{len(act)}) por {usr_f}"
 
 
 def consolidar_estado_sku_en_json(periodo_k, bod_k, sku_k, st_teo_k):
@@ -3240,7 +3267,22 @@ if tab_dash is not None:
             (df_base_rep["Q"] < 0) & (df_base_rep["Estado_Reverso"] == "PENDIENTE_REVERSO")
         ] if not df_base_rep.empty else pd.DataFrame(columns=COLS_REP)
         if es_admin and not df_base_rep.empty and "Estado_Auditoria" in df_base_rep.columns:
-            _cuar_df = df_base_rep[(df_base_rep["Estado_Auditoria"] == "POR AUTORIZAR (CUARENTENA)") & (df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0))]
+            _est_aud = df_base_rep["Estado_Auditoria"].fillna("").astype(str).str.strip().str.upper()
+            _est_op = df_base_rep["ESTADO"].fillna("").astype(str).str.strip().str.upper() if "ESTADO" in df_base_rep.columns else ""
+            _dif_nz = df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0)
+            _cand_cuar = (
+                (_est_aud == "POR AUTORIZAR (CUARENTENA)")
+                | (
+                    (_est_aud != "AUTORIZADO")
+                    & (~_est_aud.str.startswith("REVERSO_RECHAZADO"))
+                    & (
+                        _est_op.isin(["SOBRANTE", "FALTANTE"])
+                        if not isinstance(_est_op, str)
+                        else False
+                    )
+                )
+            )
+            _cuar_df = df_base_rep[_cand_cuar & _dif_nz]
             if not _cuar_df.empty:
                 st.markdown("#### Autorizacion de Diferencias (Sobrantes y Faltantes)")
                 _opts_cuar = list(dict.fromkeys([f"{str(r.get('Periodo','')).strip()} | {norm_bod(r.get('Bodega',''))} | {norm_mayus_limpio(r.get('COD_SKU',''))} | Teo:{num_es(r.get('QSA_Teorico',0))} | Dif:{num_es(r.get('DIFERENCIA',0))} | TX:{str(r.get('ID_Tx','')).strip()}" for _, r in _cuar_df.iterrows()]))
