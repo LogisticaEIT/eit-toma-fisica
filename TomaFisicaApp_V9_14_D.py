@@ -1048,8 +1048,11 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
         and norm_bod(r.get("Bodega", "")) == bod_s
         and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
     ]
-    ok_n = sum(1 for rg in act if enviar_gs(rg, modo_dup="sobreescribir")[0])
-    return True, f"Autorizado y enviado a GS ({ok_n}/{len(act)}) por {usr_f}"
+    _res_gs = [enviar_gs(rg, modo_dup="sobreescribir") for rg in act]
+    ok_n = sum(1 for r in _res_gs if isinstance(r, (list, tuple)) and r and r[0])
+    _errs = [f"{r[1]} (tx={r[2]})" if len(r) > 2 else str(r[1]) for r in _res_gs if not (isinstance(r, (list, tuple)) and r and r[0]) and len(r) > 1]
+    _det = (" | " + " ; ".join(dict.fromkeys(_errs))) if _errs else ""
+    return (ok_n > 0), f"Autorizado y enviado a GS ({ok_n}/{len(act)}) por {usr_f}{_det}"
 
 
 def consolidar_estado_sku_en_json(periodo_k, bod_k, sku_k, st_teo_k):
@@ -1422,7 +1425,7 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             leer_gs.clear()
         else:
             log_err(f"GS sin confirmacion HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
-        _est = ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")) if _ok else "error_gs"; return _ok, _est, tx_env
+        _sc = getattr(r, "status_code", "?"); _tx = (getattr(r, "text", "") or "")[:140]; _est = ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")) if _ok else f"error_gs:HTTP{_sc}:{_tx}"; return _ok, _est, tx_env
     except Exception as e:
         log_err(f"GS post exc: {e}", origen="GS_POST")
         return False, "error", tx_env
