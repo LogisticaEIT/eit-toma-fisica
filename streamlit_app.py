@@ -974,11 +974,11 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
     ]
     if not act:
         for _fb_name in ("snap_rw_audit.json", "helper_nac_cierre.json"):
-            _fb_path = Path(_fb_name)
-            if not _fb_path.exists():
+            if not os.path.exists(_fb_name):
                 continue
             try:
-                _fb_data = json.loads(_fb_path.read_text(encoding="utf-8", errors="replace"))
+                with open(_fb_name, "r", encoding="utf-8", errors="replace") as _f_fb:
+                    _fb_data = json.load(_f_fb)
             except Exception:
                 continue
             _fb_rows = _fb_data if isinstance(_fb_data, list) else _fb_data.get("registros", _fb_data.get("items", []))
