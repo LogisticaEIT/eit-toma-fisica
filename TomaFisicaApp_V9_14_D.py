@@ -1048,6 +1048,30 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
         and norm_bod(r.get("Bodega", "")) == bod_s
         and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
     ]
+    if not act:
+        for _aux in ("snap_rw_audit.json", "lote_custodios_v914.json", "lote_unico_v914.json"):
+            if os.path.exists(_aux):
+                try:
+                    _raw_aux = json.load(open(_aux, encoding="utf-8"))
+                    _rows_aux = _raw_aux.get("registros", _raw_aux) if isinstance(_raw_aux, dict) else _raw_aux
+                    if isinstance(_rows_aux, list):
+                        for _ra in _rows_aux:
+                            if not isinstance(_ra, dict):
+                                continue
+                            if norm_bod(_ra.get("Bodega", "")) == bod_s and norm_mayus_limpio(_ra.get("COD_SKU", "")) == sku_s:
+                                _rc = dict(_ra)
+                                _rc["Periodo"] = str(_rc.get("Periodo") or per_s).strip()
+                                _rc["ID_Tx"] = str(_rc.get("ID_Tx") or _rc.get("ID_TxATI") or "").strip()
+                                _rc["Estado_Auditoria"] = "AUTORIZADO"
+                                _rc["TM-MICRO"] = "AUTORIZADO"
+                                _mp = str(_rc.get("Motivo", "") or "").strip()
+                                if nota not in _mp:
+                                    _rc["Motivo"] = f"{_mp} {nota}".strip()
+                                act.append(_rc)
+                        if act:
+                            break
+                except Exception:
+                    pass
     _res_gs = [enviar_gs(rg, modo_dup="sobreescribir") for rg in act]
     ok_n = sum(1 for r in _res_gs if isinstance(r, (list, tuple)) and r and r[0])
     _errs = [f"{r[1]} (tx={r[2]})" if len(r) > 2 else str(r[1]) for r in _res_gs if not (isinstance(r, (list, tuple)) and r and r[0]) and len(r) > 1]
@@ -1880,6 +1904,8 @@ def prep_df(regs):
     df["Estado_Auditoria"] = df["Estado_Auditoria"].astype(str).str.strip().str.upper().replace({"NAN": "", "NONE": ""})
     for nc in ["Q", "QSA_Teorico", "DIFERENCIA"]:
         df[nc] = df[nc].apply(lambda x: num_es(x, max_abs=1e12))
+    _mask_dif_sin_est = (df["Estado_Auditoria"] == "") & (df["DIFERENCIA"] != 0)
+    df.loc[_mask_dif_sin_est, "Estado_Auditoria"] = "REVISAR_DIF"
     df["Estado_Reverso"] = [norm_estado_rev(er, qv) for er, qv in zip(df["Estado_Reverso"], df["Q"])]
     df["COSTO UNITARIO"] = df["COSTO UNITARIO"].apply(limpiar_costo_unit)
     df["COSTO TOTAL"] = df["COSTO TOTAL"].apply(lambda x: num_es(x, max_abs=1e11))
