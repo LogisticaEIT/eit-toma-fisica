@@ -1,3 +1,4 @@
+import pathlib
 # ==============================================================================
 # MÓDULO DE CUSTODIOS & TOMA FÍSICA: TomaFisicaApp.py (V9 gPro - ABCXYZ Producción)
 # ==============================================================================
@@ -37,10 +38,40 @@ import pandas as pd
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 st.set_page_config(
-    page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
+page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+st.markdown("""
+<style>
+/* Scrollbars visibles en panel izquierdo y derecho */
+section[data-testid="stSidebar"] ::-webkit-scrollbar,
+div[data-testid="stAppViewContainer"] ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+section[data-testid="stSidebar"] ::-webkit-scrollbar-track,
+div[data-testid="stAppViewContainer"] ::-webkit-scrollbar-track {
+    background: rgba(148, 163, 184, 0.18);
+    border-radius: 6px;
+}
+section[data-testid="stSidebar"] ::-webkit-scrollbar-thumb,
+div[data-testid="stAppViewContainer"] ::-webkit-scrollbar-thumb {
+    background: rgba(226, 232, 240, 0.65);
+    border-radius: 6px;
+    border: 2px solid rgba(15, 23, 42, 0.45);
+}
+section[data-testid="stSidebar"] ::-webkit-scrollbar-thumb:hover,
+div[data-testid="stAppViewContainer"] ::-webkit-scrollbar-thumb:hover {
+    background: rgba(248, 250, 252, 0.92);
+}
+/* Contraste para contenedores de graficos */
+[data-testid="stVegaLiteChart"], [data-testid="stPlotlyChart"], .js-plotly-plot {
+    border-radius: 8px;
+}
+</style>
+""", unsafe_allow_html=True)
 st.markdown("""<style>
 html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], .main, .block-container, [data-testid="stHeader"] {
     background-color: #0b1120 !important;
@@ -266,6 +297,45 @@ COLS_REP = [
 ]
 
 COLS_LOG_UI = ["Timestamp", "Usuario", "Error_UI", "Enviado_GS"]
+
+
+# === CANON_ESTADOS_V9_14_D ===
+MAPA_ESTADOS = {
+    "CONTADO": "CONTADO",
+    "CUADRADO (OK)": "CONCILIADO",
+    "CUADRADO OK": "CONCILIADO",
+    "OK": "CONCILIADO",
+    "CONCILIADO": "CONCILIADO",
+    "AUDITADO": "AUDITADO",
+    "APROBADO": "APROBADO",
+    "AUTORIZADO": "AUTORIZADO",
+    "SOBRANTE": "SOBRANTE/FALTANTE",
+    "FALTANTE": "SOBRANTE/FALTANTE",
+    "DIFERENCIA": "SOBRANTE/FALTANTE",
+    "SOBRANTE/FALTANTE": "SOBRANTE/FALTANTE",
+    "POR AUDITAR": "AUDITADO",
+    "SOBRANTES": "SOBRANTE/FALTANTE",
+    "FALTANTES": "SOBRANTE/FALTANTE",
+    "CONTABILIZADO": "CONTABILIZADO",
+}
+def _limpiar_token(val):
+    s = re.sub(r"\s+", " ", str(val or "").strip().upper())
+    return s.replace("CONTABILIKZADO", "CONTABILIZADO")
+def resolver_precedencia_estado(estado_r="", tm_micro="", tx_contab="", lote_id="", estado_actual=""):
+    tx = _limpiar_token(tx_contab); r_raw = _limpiar_token(estado_r); w_raw = _limpiar_token(tm_micro); prev_raw = _limpiar_token(estado_actual)
+    r_canon = MAPA_ESTADOS.get(r_raw); w_canon = MAPA_ESTADOS.get(w_raw); prev_canon = MAPA_ESTADOS.get(prev_raw)
+    if tx or r_canon == "CONTABILIZADO" or w_canon == "CONTABILIZADO" or prev_canon == "CONTABILIZADO":
+        return "CONTABILIZADO", ("CONTABILIZADO" if tx else (w_canon or "CONTABILIZADO")), True
+    if r_canon == "AUTORIZADO" or w_canon == "AUTORIZADO":
+        bloqueo = w_raw.startswith("REVISAR_")
+        return ("AUDITADO" if bloqueo else "AUTORIZADO"), (w_raw if bloqueo else ("AUTORIZADO" if lote_id else (w_raw or "AUTORIZADO"))), (not bloqueo)
+    if r_canon in ("CONCILIADO", "APROBADO", "AUDITADO"):
+        bloqueo = w_raw.startswith("REVISAR_")
+        if bloqueo and r_canon == "CONCILIADO": return "AUDITADO", w_raw, False
+        return r_canon, (w_raw or ("OK" if r_canon == "CONCILIADO" else r_canon)), (r_canon in ("CONCILIADO", "APROBADO") and not bloqueo)
+    if r_canon == "SOBRANTE/FALTANTE" or w_raw.startswith("REVISAR_"):
+        return "SOBRANTE/FALTANTE", (w_raw if w_raw.startswith("REVISAR_") else (w_raw or "REVISAR_DIF")), False
+    return "CONTADO", (w_raw or "CONTADO"), False
 
 
 def norm_bod(v):
@@ -809,11 +879,16 @@ def enviar_logs_a_gs(logs_pendientes):
                 allow_redirects=True,
             )
             txt = (r.text or "").strip()
-            if r.status_code == 200 and "error" not in txt.lower():
+            _okl = (r.status_code == 200) and bool(txt) and not txt.lstrip().startswith("<") and ("error" not in txt.lower())
+            if _okl:
                 lg["Enviado_GS"] = "SI"
                 enviados_ok += 1
-        except Exception:
-            pass
+            else:
+                lg["Enviado_GS"] = "ERROR"
+                log_err(f"Log GS HTTP {r.status_code}: {txt[:100]}", origen="GS_LOG")
+        except Exception as _e:
+            lg["Enviado_GS"] = "ERROR"
+            log_err(f"Log GS ex: {_e}", origen="GS_LOG")
     return enviados_ok, intentos
 
 
@@ -947,6 +1022,7 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
                 and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
             ):
                 r["Estado_Auditoria"] = "AUTORIZADO"
+                r["TM-MICRO"] = "AUTORIZADO"
                 mp = str(r.get("Motivo", "") or "").strip()
                 if nota not in mp:
                     r["Motivo"] = f"{mp} {nota}".strip()
@@ -973,34 +1049,34 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
         and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
     ]
     if not act:
-        for _fb_name in ("snap_rw_audit.json", "helper_nac_cierre.json"):
-            if not os.path.exists(_fb_name):
-                continue
-            try:
-                with open(_fb_name, "r", encoding="utf-8", errors="replace") as _f_fb:
-                    _fb_data = json.load(_f_fb)
-            except Exception:
-                continue
-            _fb_rows = _fb_data if isinstance(_fb_data, list) else _fb_data.get("registros", _fb_data.get("items", []))
-            act = [
-                dict(r)
-                for r in _fb_rows
-                if isinstance(r, dict)
-                and str(r.get("Periodo", "")).strip() == per_s
-                and norm_bod(r.get("Bodega", "")) == bod_s
-                and norm_mayus_limpio(r.get("COD_SKU", "")) == sku_s
-            ]
-            if act:
-                for _r in act:
-                    _r["Estado_Auditoria"] = "AUTORIZADO"
-                    _mp = str(_r.get("Motivo", "") or "").strip()
-                    if nota not in _mp:
-                        _r["Motivo"] = f"{_mp} {nota}".strip()
-                break
-    if not act:
-        return False, f"Sin registros locales para {per_s} | Bod {bod_s} | SKU {sku_s} (0/0)"
-    ok_n = sum(1 for rg in act if enviar_gs(rg, modo_dup="sobreescribir")[0])
-    return (ok_n > 0), f"Autorizado y enviado a GS ({ok_n}/{len(act)}) por {usr_f}"
+        for _aux in ("snap_rw_audit.json", "lote_custodios_v914.json", "lote_unico_v914.json"):
+            if os.path.exists(_aux):
+                try:
+                    _raw_aux = json.load(open(_aux, encoding="utf-8"))
+                    _rows_aux = _raw_aux.get("registros", _raw_aux) if isinstance(_raw_aux, dict) else _raw_aux
+                    if isinstance(_rows_aux, list):
+                        for _ra in _rows_aux:
+                            if not isinstance(_ra, dict):
+                                continue
+                            if norm_bod(_ra.get("Bodega", "")) == bod_s and norm_mayus_limpio(_ra.get("COD_SKU", "")) == sku_s:
+                                _rc = dict(_ra)
+                                _rc["Periodo"] = str(_rc.get("Periodo") or per_s).strip()
+                                _rc["ID_Tx"] = str(_rc.get("ID_Tx") or _rc.get("ID_TxATI") or "").strip()
+                                _rc["Estado_Auditoria"] = "AUTORIZADO"
+                                _rc["TM-MICRO"] = "AUTORIZADO"
+                                _mp = str(_rc.get("Motivo", "") or "").strip()
+                                if nota not in _mp:
+                                    _rc["Motivo"] = f"{_mp} {nota}".strip()
+                                act.append(_rc)
+                        if act:
+                            break
+                except Exception:
+                    pass
+    _res_gs = [enviar_gs(rg, modo_dup="sobreescribir") for rg in act]
+    ok_n = sum(1 for r in _res_gs if isinstance(r, (list, tuple)) and r and r[0])
+    _errs = [f"{r[1]} (tx={r[2]})" if len(r) > 2 else str(r[1]) for r in _res_gs if not (isinstance(r, (list, tuple)) and r and r[0]) and len(r) > 1]
+    _det = (" | " + " ; ".join(dict.fromkeys(_errs))) if _errs else ""
+    return (ok_n > 0), f"Autorizado y enviado a GS ({ok_n}/{len(act)}) por {usr_f}{_det}"
 
 
 def consolidar_estado_sku_en_json(periodo_k, bod_k, sku_k, st_teo_k):
@@ -1169,12 +1245,12 @@ def preparar_df_contable(df_in, bloquear_pendientes=True):
     return pd.DataFrame(out_rows, columns=df_in.columns), omitidos_dup, omitidos_pend
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def leer_gs():
     out = []
     try:
         r = requests.get(
-            f"{WEB_APP_URL}?action=list&_={int(datetime.now().timestamp() // 60)}",
+            f"{WEB_APP_URL}?action=list",
             headers={"User-Agent": "Mozilla/5.0"},
             verify=False,
             timeout=10,
@@ -1317,14 +1393,21 @@ def armar_payload_gs(reg, tx_id):
     bod_n = norm_bod(reg.get("Bodega", ""))
     sku_n = norm_mayus_limpio(reg.get("COD_SKU", ""))
     ubic_n = norm_mayus_limpio(reg.get("Ubicacion", ""))
+    linea_v = norm_mayus_limpio(reg.get("LINEA DE INVENTARIO", ""))
+    if not linea_v or linea_v in {"SIN MOV", "SIN_MOV", "NONE", "NAN", "0"}:
+        try:
+            _mapa_lin = cargar_sku_maestro_lineas()
+            linea_v = _mapa_lin.get(sku_n, linea_v)
+        except Exception:
+            pass
+    tm_raw = reg.get("TM-MICRO", "") or reg.get("Estado_Auditoria", ""); tm_v = norm_mayus_limpio(tm_raw) or ("OK" if dif_v == 0 else "REVISAR_DIF")
     return [
         reg.get("Periodo", ""), tx_id, reg.get("Timestamp", ""), reg.get("Correo_Usuario", ""),
         reg.get("Ciudad", ""), fmt_txt(bod_n), ubic_n,
         fmt_txt(sku_n), q_v, f"{bod_n}-{sku_n}", mot_txt,
-        reg.get("LINEA DE INVENTARIO", ""), norm_mayus_limpio(reg.get("PROVEEDOR", "")), fmt_txt(reg.get("ALTERNO", "")),
+        linea_v, norm_mayus_limpio(reg.get("PROVEEDOR", "")), fmt_txt(reg.get("ALTERNO", "")),
         reg.get("DESCRIPCIÓN", ""), reg.get("UNIDAD", ""), dif_v, est_v,
-        cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)),
-        (norm_mayus_limpio(reg.get("TM-MICRO", "") or reg.get("Estado_Auditoria", "")) or ("OK" if dif_v == 0 else "REVISAR_DIF")), tx_id,
+        cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)), tm_v, tx_id,
     ]
 
 
@@ -1353,14 +1436,20 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             allow_redirects=True,
         )
         txt = (r.text or "").strip()
-        ok = (r.status_code == 200) and ("error" not in txt.lower())
-        if ok and tx_env:
+        _ok = False
+        if r.status_code == 200 and txt and not txt.lstrip().startswith("<"):
+            try:
+                _j = r.json()
+                _ok = isinstance(_j, dict) and bool(_j.get("ok") is True or str(_j.get("status","")).lower() in ("ok","success","saved")) and not _j.get("error") and (int(_j.get("insertados",0) or 0) > 0 or int(_j.get("actualizados",0) or 0) > 0 or str(_j.get("accion","")).lower() in ("sobreescribir","autorizar"))
+            except Exception:
+                _ok = ("error" not in txt.lower()) and any(k in txt.lower() for k in ("ok","success","guardado"))
+        if _ok and tx_env:
             conocidos.add(tx_env)
             marcar_enviado(tx_env)
             leer_gs.clear()
-        elif not ok:
-            log_err(f"GS post HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
-        return ok, ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")), tx_env
+        else:
+            log_err(f"GS sin confirmacion HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
+        _sc = getattr(r, "status_code", "?"); _tx = (getattr(r, "text", "") or "")[:140]; _est = ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")) if _ok else f"error_gs:HTTP{_sc}:{_tx}"; return _ok, _est, tx_env
     except Exception as e:
         log_err(f"GS post exc: {e}", origen="GS_POST")
         return False, "error", tx_env
@@ -1375,6 +1464,314 @@ def _clave_dedup(r):
         f"{norm_bod(r.get('Bodega',''))}|{norm_mayus_limpio(r.get('COD_SKU',''))}|{num_es(r.get('Q',0))}"
     )
 
+
+GERENCIA_APROB_JSON = os.path.join(os.path.dirname(json_path) if os.path.dirname(json_path) else ".", "aprobaciones_gerencia.json")
+
+import hashlib, secrets
+
+def hash_pin_otp(tx_id, pin_4d):
+    raw = norm_mayus_limpio(tx_id) + ":" + str(pin_4d or "").strip()
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+def emitir_otp_tx(tx_id, ttl_seg=600):
+    tx = norm_mayus_limpio(tx_id)
+    pin = f"{secrets.randbelow(10000):04d}"
+    exp = datetime.datetime.now().timestamp() + float(ttl_seg)
+    store = st.session_state.setdefault("otp_tx_store", {})
+    store[tx] = {"hash": hash_pin_otp(tx, pin), "exp": exp, "usado": False}
+    return pin
+
+def validar_consumir_otp_tx(tx_id, pin_ingresado):
+    tx = norm_mayus_limpio(tx_id)
+    store = st.session_state.get("otp_tx_store", {})
+    rec = store.get(tx)
+    if not rec or rec.get("usado"): return False
+    if datetime.datetime.now().timestamp() > float(rec.get("exp", 0)): return False
+    if hash_pin_otp(tx, pin_ingresado) != rec.get("hash"): return False
+    rec["usado"] = True
+    return True
+
+USAR_OTP_TX = False
+SYNC_GS_ESPEJO_ESTADOS = True
+TAB_GERENCIA_APROBADO = True
+
+def cargar_aprobaciones_gerencia():
+    if not os.path.exists(GERENCIA_APROB_JSON):
+        return {}
+    try:
+        with open(GERENCIA_APROB_JSON, "r", encoding="utf-8") as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+ESTADOS_AUDITORIA_CANONICOS = (
+    "CONTABILIZADO",
+    "PENDIENTE_APROBACION",
+    "APROBADO",
+    "PENDIENTE_REVERSO",
+    "REVERSADO",
+    "POR_AUTORIZAR_CUARENTENA",
+)
+def _es_estado_pendiente_auditoria(est, rev):
+    e = norm_mayus_limpio(est or "")
+    v = norm_mayus_limpio(rev or "")
+    if e in ("APROBADO", "CONTABILIZADO") or v == "CONTABILIZADO":
+        return False
+    return ("PENDIENTE" in e) or ("PENDIENTE" in v) or ("AUTORIZAR" in e) or ("AUTORIZAR" in v)
+
+
+def marcar_lote_conciliado(registros, clave_fn=None):
+    """Marca CONCILIADO solo al generar el reporte de subida contable."""
+    vistos = set()
+    out = []
+    for r in (registros or []):
+        if not isinstance(r, dict):
+            continue
+        est = norm_mayus_limpio(r.get('ESTADO', '')) if 'norm_mayus_limpio' in globals() else str(r.get('ESTADO', '')).strip().upper()
+        aud = norm_mayus_limpio(r.get('Estado_Auditoria', '')) if 'norm_mayus_limpio' in globals() else str(r.get('Estado_Auditoria', '')).strip().upper()
+        if 'CONTABILIZADO' in (est, aud):
+            out.append(r)
+            continue
+        clave = clave_fn(r) if callable(clave_fn) else '|'.join([
+            str(r.get('Timestamp', r.get('Fecha', '')))[:10],
+            str(r.get('Bodega', '')).strip(),
+            str(r.get('COD_SKU', '')).strip(),
+            str(r.get('ID_Tx', '')).strip(),
+        ])
+        if clave in vistos:
+            continue
+        vistos.add(clave)
+        r2 = dict(r)
+        r2['Estado_Auditoria'] = 'CONCILIADO'
+        if est != 'CONTABILIZADO':
+            r2['ESTADO'] = 'CONCILIADO'
+        out.append(r2)
+    return out
+
+
+def registrar_lote_conciliado_persistente(registros, ruta_log='lotes_conciliados.json'):
+    """Marca CONCILIADO de forma idempotente y persiste claves emitidas."""
+    p_log = pathlib.Path(ruta_log)
+    try:
+        hist = json.loads(p_log.read_text(encoding='utf-8')) if p_log.exists() else []
+        if not isinstance(hist, list):
+            hist = []
+    except Exception:
+        hist = []
+    claves_prev = {x.get('clave') for x in hist if isinstance(x, dict) and x.get('clave')}
+    marcados = marcar_lote_conciliado(registros) if 'marcar_lote_conciliado' in globals() else list(registros or [])
+    nuevos = []
+    for r in marcados:
+        clave = '|'.join([
+            str(r.get('Timestamp', r.get('Fecha', '')))[:10],
+            str(r.get('Bodega', '')).strip(),
+            str(r.get('COD_SKU', '')).strip(),
+            str(r.get('ID_Tx', '')).strip(),
+        ])
+        if clave not in claves_prev:
+            claves_prev.add(clave)
+            hist.append({'clave': clave, 'ID_Tx': r.get('ID_Tx', ''), 'estado': r.get('Estado_Auditoria', 'CONCILIADO')})
+            nuevos.append(r)
+    p_log.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding='utf-8')
+    return marcados, nuevos
+
+
+def emitir_lote_contable_versionado(registros, modo_contingencia=False, lote_previo_id='', ruta_log='lotes_conciliados.json'):
+    from datetime import datetime as _dt, timezone as _tz
+    p_log = pathlib.Path(ruta_log)
+    try:
+        hist = json.loads(p_log.read_text(encoding='utf-8')) if p_log.exists() else []
+        if not isinstance(hist, list): hist = []
+    except Exception:
+        hist = []
+    if modo_contingencia and lote_previo_id:
+        prev = next((x for x in hist if isinstance(x, dict) and x.get('lote_id') == lote_previo_id), None)
+        if prev:
+            return list(prev.get('registros', registros or [])), prev['lote_id'], prev['sha256'], True
+    marcados = marcar_lote_conciliado(registros) if 'marcar_lote_conciliado' in globals() else list(registros or [])
+    sha = hashlib.sha256(json.dumps(marcados, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
+    lote_id = f'LOTE-{_dt.now(_tz.utc).strftime("%Y%m%d-%H%M%S")}-{sha[:6].upper()}'
+    claves_prev = {c for x in hist if isinstance(x, dict) for c in (x.get('claves') or [])}
+    claves_lote, out_regs = [], []
+    for r in marcados:
+        clave = '|'.join([str(r.get('Timestamp', r.get('Fecha', '')))[:10], str(r.get('Bodega', '')).strip(), str(r.get('COD_SKU', '')).strip(), str(r.get('ID_Tx', '')).strip()])
+        r2 = dict(r); r2['Lote_ID'] = lote_id; r2['SHA256_Lote'] = sha[:12]; out_regs.append(r2)
+        if clave not in claves_prev: claves_lote.append(clave)
+    hist.append({'lote_id': lote_id, 'sha256': sha, 'fecha_utc': _dt.now(_tz.utc).isoformat(), 'estado_lote': 'EMITIDO', 'tx_contab': '', 'claves': claves_lote, 'registros': out_regs})
+    p_log.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding='utf-8')
+    return out_regs, lote_id, sha, False
+
+
+def confirmar_lote_contabilizado(lote_id, tx_contab, usuario='', ruta_log='lotes_conciliados.json'):
+    import json, pathlib
+    from datetime import datetime as _dt, timezone as _tz
+    tx_limpio = str(tx_contab or '').strip()
+    if not lote_id or not tx_limpio:
+        return False, 'Lote_ID y TX_Contab son obligatorios.'
+    p_log = pathlib.Path(ruta_log)
+    try:
+        hist = json.loads(p_log.read_text(encoding='utf-8')) if p_log.exists() else []
+        if not isinstance(hist, list): hist = []
+    except Exception:
+        return False, 'No se pudo leer lotes_conciliados.json.'
+    encontrado = False
+    for lote in hist:
+        if not isinstance(lote, dict) or lote.get('lote_id') != lote_id:
+            continue
+        encontrado = True
+        lote['estado_lote'] = 'CONFIRMADO_CONTAB'
+        lote['tx_contab'] = tx_limpio
+        lote['fecha_contab_utc'] = _dt.now(_tz.utc).isoformat()
+        lote['usuario_contab'] = str(usuario or '').strip()
+        for r in (lote.get('registros') or []):
+            if isinstance(r, dict):
+                r['ESTADO'] = 'CONTABILIZADO'
+                r['Estado_Auditoria'] = 'CONTABILIZADO'
+                r['TX_Contab'] = tx_limpio
+    if not encontrado:
+        return False, f'No existe el lote {lote_id}.'
+    p_log.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding='utf-8')
+    return True, f'Lote {lote_id} cerrado con TX_Contab={tx_limpio}.'
+
+
+def _render_cierre_tx_contab_ui():
+    import json as _json_c, pathlib as _path_c
+    _p_c = _path_c.Path('lotes_conciliados.json')
+    if not _p_c.exists(): return
+    try:
+        _hist_c = _json_c.loads(_p_c.read_text(encoding='utf-8'))
+        if not isinstance(_hist_c, list): return
+    except Exception:
+        return
+    _pend_c = [x.get('lote_id') for x in reversed(_hist_c) if isinstance(x, dict) and x.get('estado_lote') != 'CONFIRMADO_CONTAB' and x.get('lote_id')]
+    if not _pend_c: return
+    with st.expander('Cierre Contable por Lote (TX_Contab)', expanded=False):
+        _lote_sel = st.selectbox('Lote CONCILIADO pendiente:', _pend_c, key='sel_lote_cierre_tx')
+        _tx_in = st.text_input('TX_Contab / Asiento ERP:', key='txt_tx_contab_lote')
+        if st.button('Confirmar contabilización', key='btn_confirmar_tx_contab'):
+            _ok, _msg = confirmar_lote_contabilizado(_lote_sel, _tx_in, usuario=st.session_state.get('usuario_actual', ''))
+            (st.success if _ok else st.warning)(_msg)
+
+def render_tab_gerencia_aprobado(regs):
+    if not regs:
+        _p_gs = pathlib.Path('pendientes_gs.json')
+        if _p_gs.exists():
+            try:
+                _d_gs = json.loads(_p_gs.read_text(encoding='utf-8'))
+                if isinstance(_d_gs, list):
+                    regs = _d_gs
+            except Exception:
+                pass
+    if not TAB_GERENCIA_APROBADO:
+        return
+    st.subheader("Gerencia - Aprobación TX por TX")
+    _init_credenciales_gerencia()
+    _sec = {}
+    try:
+        _sec = dict(st.secrets)
+    except Exception:
+        _sec = {}
+    umbral_def = float(_sec.get("GERENCIA_UMBRAL_USD", 250.0) or 250.0)
+    umbral_usd = st.number_input("Umbral Gerencia (USD):", min_value=0.0, value=umbral_def, step=25.0, key="ger_umbral_usd")
+    _aprob_d = cargar_aprobaciones_gerencia() if "cargar_aprobaciones_gerencia" in globals() else {}
+    def _num_s(v):
+        try:
+            return float(num_es(v, max_abs=1e12))
+        except Exception:
+            try:
+                return float(str(v or "0").replace(",", ".").strip())
+            except Exception:
+                return 0.0
+    pend_rows = []
+    for r in (regs or []):
+        if not isinstance(r, dict):
+            continue
+        tx_r = norm_mayus_limpio(r.get("ID_Tx", ""))
+        if not tx_r:
+            continue
+        est_r = norm_mayus_limpio(r.get("ESTADO", ""))
+        aud_r = norm_mayus_limpio(r.get("Estado_Auditoria", ""))
+        rev_r = norm_mayus_limpio(r.get("Estado_Reverso", ""))
+        if _aprob_d.get(tx_r, {}).get("estado") == "APROBADO" or "APROBADO" in (est_r, aud_r) or any(x in (est_r, aud_r, rev_r) for x in ("CONCILIADO", "CONTABILIZADO")):
+            continue
+        _tokens = f"{est_r} {aud_r} {rev_r}"
+        if not any(k in _tokens for k in ("PENDIENTE", "AUTORIZAR", "AUTORIZADO", "CUARENTENA")):
+            continue
+        c_dif = _num_s(r.get("COSTO DIF", r.get("COSTO_DIF", 0.0)))
+        c_tot = _num_s(r.get("COSTO TOTAL", r.get("COSTO_TOTAL", 0.0)))
+        dif_q = _num_s(r.get("DIFERENCIA", 0.0))
+        c_uni = _num_s(r.get("COSTO UNITARIO", r.get("COSTO_UNITARIO", 0.0)))
+        c_dif_calc = abs(dif_q * c_uni)
+        costo_eval = abs(c_dif) if abs(c_dif) > 0 else (c_dif_calc if c_dif_calc > 0 else abs(c_tot))
+        nivel_req = "GERENCIA" if costo_eval > umbral_usd else "JEFATURA"
+        pend_rows.append({"ID_Tx": tx_r, "Bodega": str(r.get("Bodega", "")), "COD_SKU": str(r.get("COD_SKU", "")), "ESTADO": est_r, "Estado_Reverso": rev_r, "costo_eval": round(costo_eval, 2), "nivel_req": nivel_req})
+    filtro_niv = st.selectbox("Nivel requerido:", ["TODOS", "GERENCIA", "JEFATURA"], key="ger_filtro_niv")
+    pend_f = [x for x in pend_rows if filtro_niv == "TODOS" or x["nivel_req"] == filtro_niv]
+    if pend_f:
+        st.dataframe(pend_f, use_container_width=True, hide_index=True)
+        opts_tx = [f"{x['ID_Tx']} | {x['nivel_req']} | USD {x['costo_eval']:.2f} | Bod {x['Bodega']} | {x['COD_SKU']}" for x in pend_f]
+        sel_tx = st.selectbox("TX pendiente a aprobar:", opts_tx, key="ger_sel_tx_pend")
+        tx_def = sel_tx.split(" | ", 1)[0].strip()
+    else:
+        st.info("No hay TX pendientes con el filtro actual.")
+        tx_def = ""
+    c_mail = st.text_input("Correo Gerencia", key="ger_mail_tx")
+    c_pin = st.text_input("PIN Gerencia", type="password", key="ger_pin_tx")
+    tx_id = st.text_input("ID_Tx a aprobar", value=tx_def, key="ger_tx_id")
+    mot = st.text_input("Motivo", key="ger_mot_tx")
+    if st.button("Aprobar TX", key="btn_ger_aprob_tx"):
+        if not validar_credencial_gerencia(c_mail, c_pin):
+            st.error("Credencial de Gerencia inválida."); return
+        tx = norm_mayus_limpio(tx_id)
+        if not tx:
+            st.warning("Indica o selecciona un ID_Tx válido."); return
+        _meta = next((x for x in pend_rows if x["ID_Tx"] == tx), None)
+        _mot_aud = f"[{_meta['nivel_req']} USD {_meta['costo_eval']:.2f} / umb {umbral_usd:.2f}] {mot}".strip() if _meta else mot
+        if registrar_aprobacion_gerencia(tx, c_mail, hash_pin_otp(tx, c_pin), _mot_aud):
+            for r in (regs or []):
+                if isinstance(r, dict) and norm_mayus_limpio(r.get("ID_Tx", "")) == tx:
+                    r["ESTADO"] = "APROBADO"; r["TM-MICRO"] = "APROBADO"
+            st.success(f"TX {tx} marcada APROBADO.")
+
+def verificar_pin_operativo_tx(tx_id, pin_ingresado, pin_esperado):
+    pin_l = str(pin_ingresado or "").strip()
+    if not (pin_l.isdigit() and len(pin_l) == 4):
+        return False
+    if USAR_OTP_TX:
+        return validar_consumir_otp_tx(tx_id, pin_l)
+    return normalizar_pin_4d(pin_l, defecto="") == normalizar_pin_4d(pin_esperado, defecto="")
+
+def _init_credenciales_gerencia():
+    _sec = {}
+    try:
+        _sec = dict(st.secrets)
+    except Exception:
+        _sec = {}
+    if "correos_gerencia_act" not in st.session_state:
+        st.session_state["correos_gerencia_act"] = str(_sec.get("GERENCIA_EMAILS", "jlogistica.eit@gmail.com"))
+    if "pin_gerencia_act" not in st.session_state:
+        st.session_state["pin_gerencia_act"] = str(_sec.get("GERENCIA_PIN", "9482"))
+
+def validar_credencial_gerencia(correo_in, pin_in):
+    c = str(correo_in or "").strip().lower()
+    pin_cfg = str(st.session_state.get("pin_gerencia_act", "9482")).strip()
+    correos_cfg = {x.strip().lower() for x in str(st.session_state.get("correos_gerencia_act", "gerencia@empresa.com")).split(",") if x.strip()}
+    return (c in correos_cfg) and (str(pin_in or "").strip() == pin_cfg) and (len(pin_cfg) >= 4)
+
+def registrar_aprobacion_gerencia(tx_id, correo_gerencia, pin_hash, motivo=""):
+    tx = norm_mayus_limpio(tx_id)
+    if not tx:
+        return False
+    data = cargar_aprobaciones_gerencia()
+    data[tx] = {"correo": str(correo_gerencia or "").strip().lower(), "pin_hash": str(pin_hash or ""), "motivo": str(motivo or "").strip(), "estado": "APROBADO", "ts": datetime.datetime.now().isoformat(timespec="seconds")}
+    carp = os.path.dirname(GERENCIA_APROB_JSON)
+    if carp:
+        os.makedirs(carp, exist_ok=True)
+    with open(GERENCIA_APROB_JSON, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    return True
 
 def sincronizar_gs_a_json(forzar_refresco=False):
     if forzar_refresco:
@@ -1398,16 +1795,31 @@ def sincronizar_gs_a_json(forzar_refresco=False):
         except Exception as e:
             log_err(f"Sync GS leer JSON: {e}", origen="SYNC_GS")
     vistos = {norm_mayus_limpio(x.get("ID_Tx", "")) for x in regs_actuales if isinstance(x, dict) and norm_mayus_limpio(x.get("ID_Tx", ""))}
+    _idx_loc={norm_mayus_limpio(x.get("ID_Tx","")): x for x in regs_actuales if isinstance(x,dict) and norm_mayus_limpio(x.get("ID_Tx",""))}
+    actualizados=0
     agregados = 0
     pares_tocados = set()
     for r in regs_validos:
         tx = norm_mayus_limpio(r.get("ID_Tx", ""))
-        if tx and tx not in vistos:
+        if not tx: continue
+        if tx not in vistos:
             regs_actuales.append(r)
             vistos.add(tx)
             agregados += 1
             pares_tocados.add((str(r.get("Periodo", "")).strip(), norm_bod(r.get("Bodega", "")), norm_mayus_limpio(r.get("COD_SKU", ""))))
-    if agregados > 0:
+        else:
+            loc_r=_idx_loc.get(tx)
+            if isinstance(loc_r,dict):
+                est_l=str(loc_r.get("ESTADO","")).strip().upper(); tm_l=str(loc_r.get("TM-MICRO","")).strip().upper()
+                _aprob_ger = cargar_aprobaciones_gerencia()
+                if est_l=="APROBADO" or tm_l=="APROBADO" or tx in _aprob_ger:
+                    loc_r["ESTADO"]="APROBADO"; loc_r["TM-MICRO"]="APROBADO"; continue
+                gs_aut=(str(r.get("ESTADO","")).strip().upper()=="AUTORIZADO" or str(r.get("Estado_Auditoria","")).strip().upper()=="AUTORIZADO" or str(r.get("TM-MICRO","")).strip().upper()=="AUTORIZADO")
+                if gs_aut and (est_l!="AUTORIZADO" or tm_l!="AUTORIZADO"):
+                    loc_r["Estado_Auditoria"]="AUTORIZADO"; loc_r["TM-MICRO"]="AUTORIZADO"
+                    if est_l not in {"CUADRADO (OK)","AUTORIZADO"}: loc_r["ESTADO"]="AUTORIZADO"
+                    actualizados += 1
+    if agregados > 0 or actualizados > 0:
         carpeta_json = os.path.dirname(json_path)
         if carpeta_json:
             os.makedirs(carpeta_json, exist_ok=True)
@@ -1492,6 +1904,8 @@ def prep_df(regs):
     df["Estado_Auditoria"] = df["Estado_Auditoria"].astype(str).str.strip().str.upper().replace({"NAN": "", "NONE": ""})
     for nc in ["Q", "QSA_Teorico", "DIFERENCIA"]:
         df[nc] = df[nc].apply(lambda x: num_es(x, max_abs=1e12))
+    _mask_dif_sin_est = (df["Estado_Auditoria"] == "") & (df["DIFERENCIA"] != 0)
+    df.loc[_mask_dif_sin_est, "Estado_Auditoria"] = "REVISAR_DIF"
     df["Estado_Reverso"] = [norm_estado_rev(er, qv) for er, qv in zip(df["Estado_Reverso"], df["Q"])]
     df["COSTO UNITARIO"] = df["COSTO UNITARIO"].apply(limpiar_costo_unit)
     df["COSTO TOTAL"] = df["COSTO TOTAL"].apply(lambda x: num_es(x, max_abs=1e11))
@@ -1727,9 +2141,9 @@ def render_svg_barras_comparativas(df_plot, label_col, serie_a, serie_b, titulo,
 
     elems = [
         f'<rect x="12" y="8" width="16" height="16" rx="3" fill="{color_a}"/>',
-        f'<text x="34" y="21" font-size="15" font-weight="800" fill="#0F172A">{html.escape(leyenda_a)}</text>',
+        f'<text x="34" y="21" font-size="15" font-weight="800" fill="#F1F5F9">{html.escape(leyenda_a)}</text>',
         f'<rect x="270" y="8" width="16" height="16" rx="3" fill="{color_b}"/>',
-        f'<text x="292" y="21" font-size="15" font-weight="800" fill="#0F172A">{html.escape(leyenda_b)}</text>',
+        f'<text x="292" y="21" font-size="15" font-weight="800" fill="#F1F5F9">{html.escape(leyenda_b)}</text>',
     ]
     for i, r in enumerate(filas):
         y = top_pad + i * row_h
@@ -1740,7 +2154,7 @@ def render_svg_barras_comparativas(df_plot, label_col, serie_a, serie_b, titulo,
         wb = max(3, int((abs(vb) / max_v) * bar_max_w)) if vb != 0 else 0
         fa = fmt_moneda_ec(va, dec=2) if es_moneda else fmt_miles_comas(va, dec=0 if float(va).is_integer() else 2)
         fb = fmt_moneda_ec(vb, dec=2) if es_moneda else fmt_miles_comas(vb, dec=0 if float(vb).is_integer() else 2)
-        elems.append(f'<text x="10" y="{y + 24}" font-size="16" font-weight="800" fill="#111827">{lbl}</text>')
+        elems.append(f'<text x="10" y="{y + 24}" font-size="16" font-weight="800" fill="#F1F5F9">{lbl}</text>')
         elems.append(f'<rect x="{left_w}" y="{y + 4}" width="{wa}" height="17" rx="4" fill="{color_a}"/>')
         elems.append(f'<text x="{left_w + wa + 10}" y="{y + 18}" font-size="15" font-weight="800" fill="#065F46">{html.escape(fa)}</text>')
         elems.append(f'<rect x="{left_w}" y="{y + 25}" width="{wb}" height="17" rx="4" fill="{color_b}"/>')
@@ -2368,6 +2782,12 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         except Exception:
             pass
     st.session_state["usr_act"] = usuario
+    _hl_p=pathlib.Path(__file__).resolve().parent/"huella_login_custodios.json"
+    _hl_d=json.loads(_hl_p.read_text(encoding="utf-8")) if _hl_p.exists() else {}
+    if "@" in usuario and usuario!="tucorreo@dominio.com":
+        _ts=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        _hl_d[usuario]={"ultimo_login":_ts,"bodega":st.session_state.get("bod_act",""),"rol":"ADMIN" if str(usuario).strip().lower()=="jlogistica.eit@gmail.com" else "CUSTODIO"}
+        _hl_p.write_text(json.dumps(_hl_d,ensure_ascii=False,indent=2),encoding="utf-8")
     es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
     bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
 
@@ -2409,6 +2829,10 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         st.session_state["lote_idx_in"] = max(1, min(200, int(st.session_state.get("lote_dia_idx", 1))))
     lote_idx = st.number_input("Lote diario #:", min_value=1, max_value=200, value=int(st.session_state.get("lote_dia_idx", 1)), step=1, key="lote_idx_in")
     st.session_state["lote_dia_idx"] = int(lote_idx)
+    if _hl_d:
+        st.caption("Login custodios: "+", ".join(f"{k}[{v.get('bodega','-')}]" for k,v in list(_hl_d.items())[-5:]))
+    else:
+        st.caption("Sin huella login")
 
 st.sidebar.markdown("---")
 
@@ -2431,19 +2855,12 @@ if es_admin:
             st.session_state["pin_reverso_act"] = generar_pin_aleatorio_4d()
             st.rerun()
 
-        url_wa_raw = st.text_input("URL Custodios:", value="https://eit-toma-fisica-4wrzxgv3pgzfdr8agv9mtm.streamlit.app/", key="url_wa_in")
-        url_wa_limpia = "".join(str(url_wa_raw or "").split()).strip()
-        if url_wa_limpia:
-            msg_wa = f"CONTROL DE INVENTARIO EIT\n\nEnlace para registro de tomas físicas:\n{url_wa_limpia}"
-            st.markdown(
-                f'<a href="https://api.whatsapp.com/send?text={urllib.parse.quote(msg_wa)}" target="_blank" style="display:block;text-align:center;padding:8px;background:#16A34A;color:#FFF!important;font-weight:700;border-radius:6px;text-decoration:none;">Enviar por WhatsApp</a>',
-                unsafe_allow_html=True,
-            )
     st.sidebar.markdown("---")
 
 incluir_gs_rep = True
 origen_label = "Local + GS"
-df_base_rep = prep_df(datos_combinados(incluir_gs=True))
+_regs_comb_all_rerun = datos_combinados(incluir_gs=True)
+df_base_rep = prep_df(_regs_comb_all_rerun)
 if not es_admin and not df_base_rep.empty:
     _bods_set = {norm_bod(b) for b in (bods_perm or []) if norm_bod(b)}
     if not _bods_set and norm_bod(bod_norm):
@@ -2488,7 +2905,7 @@ if es_admin:
         f_col1.button("Periodo/Bod act.", on_click=sincronizar_filtros_operacion, use_container_width=True, key="btn_flt_act")
         f_col2.button("Ver todo", on_click=resetear_filtros_estadistica, use_container_width=True, key="btn_flt_all")
 
-        df_base_rep = prep_df(datos_combinados(incluir_gs=incluir_gs_rep))
+        df_base_rep = prep_df(_regs_comb_all_rerun) if incluir_gs_rep else prep_df(datos_combinados(incluir_gs=False))
 
         periodos_disp = ["TODOS"] + sorted(set([periodo_act] + [p for p in df_base_rep["Periodo"].unique() if p]), reverse=True)
         if "flt_per" not in st.session_state or st.session_state["flt_per"] not in periodos_disp:
@@ -2547,19 +2964,25 @@ fecha_nac = fecha_arch(nac_path)
 fecha_pivot = fecha_arch(pivot_path)
 
 if es_admin:
-    with st.sidebar.expander('4. Sincronizar, CSV/Excel & Memoria', expanded=True):
-        st.caption(f"Fuentes: NAC ({fecha_nac}) | PIVOT ({fecha_pivot})")
+    with st.sidebar.expander('4. Sincronizar, CSV/Excel '+'&'+' Memoria', expanded=True):
         if st.button('Sincronizar datos fuente', use_container_width=True, key='btn_sync_fuentes'):
             _ag_gs, _tot_gs = sincronizar_gs_a_json(forzar_refresco=True); cargar_pivot.clear(); cargar_nac.clear(); cargar_fuente_gs_externa.clear()
             st.session_state["ultimo_tx_resumen"] = f"<b>Sync GS -> JSON:</b> {_ag_gs} nuevos de {_tot_gs} registros remotos."; st.rerun()
         if st.button('Dejar memoria y JSON en 0', use_container_width=True, key='btn_reset_cero_admin'): resetear_memoria_y_json_cero(); st.rerun()
-        with st.expander('Contingencia: carga manual', expanded=False):
-            st.session_state['fuente_gs_url'] = st.text_input('URL Catalogo / NAC (CSV/JSON):', value=st.session_state.get('fuente_gs_url', ''), placeholder='https://...', key='fuente_gs_url_in').strip()
-            up_nac = st.file_uploader('Cargar NAC / Facturacion (CSV o XLSX):', type=['csv','xlsx','xlsm'], key='up_nac_csv_xlsx')
-            up_piv = st.file_uploader('Cargar Maestro / PIVOT (CSV o XLSX/XLSM):', type=['csv','xlsx','xlsm'], key='up_piv_csv_xlsx')
         if not df_rep.empty:
             try:
-                _df_c, _ = preparar_df_contable(df_rep, bloquear_pendientes=True); _xls = excel_bytes(_df_c, nac_rows=[], muestreo=muestreo_rep)
+                _df_c = preparar_df_contable(df_rep, bloquear_pendientes=True)[0]
+                _conting_lote = bool(st.session_state.get('chk_contingencia_lote', False))
+                _lote_prev_id = str(st.session_state.get('sel_lote_prev_id', '') or '').strip()
+                if 'emitir_lote_contable_versionado' in globals():
+                    _recs_exp = _df_c.to_dict(orient='records') if hasattr(_df_c, 'to_dict') else []
+                    _out_lote, _lote_id, _sha_lote, _es_reemision = emitir_lote_contable_versionado(_recs_exp, _conting_lote, _lote_prev_id)
+                    if _out_lote:
+                        import pandas as _pd_exp
+                        _df_c = _pd_exp.DataFrame(_out_lote)
+                    st.session_state['ultimo_lote_id'] = _lote_id
+                    st.session_state['ultimo_lote_sha256'] = _sha_lote
+                _xls = excel_bytes(_df_c, nac_rows=[], muestreo=muestreo_rep)
                 for _, _r in _df_c.iterrows():
                     if not _df_c.empty: marcar_huella_reportada(_r.get('ID_Tx'), _r.get('DIFERENCIA'), _r.get('ESTADO'))
                 st.download_button(f'Exportar Excel ({len(df_rep)})', data=_xls, file_name=f'reporte_toma_fisica_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_side')
@@ -2587,8 +3010,11 @@ def _cargar_archivo_flexible(up_file, es_nac=False):
 
 
 dm_gs, nac_gs = cargar_fuente_gs_externa(st.session_state["fuente_gs_url"])
-_, nac_up = _cargar_archivo_flexible(up_nac, es_nac=True)
-dm_up, nac_up_alt = _cargar_archivo_flexible(up_piv, es_nac=False)
+dm_up, nac_up, nac_up_alt = {}, None, []
+if "up_nac" in locals() and up_nac is not None:
+    _, nac_up = _cargar_archivo_flexible(up_nac, es_nac=True)
+if "up_piv" in locals() and up_piv is not None:
+    dm_up, nac_up_alt = _cargar_archivo_flexible(up_piv, es_nac=False)
 dm_loc = cargar_pivot(pivot_path, None)
 nac_loc = cargar_nac(nac_path, None)
 
@@ -2602,7 +3028,7 @@ for k_s, v_d in dm_up.items():
 
 nac_rows = nac_up if nac_up else (nac_up_alt if nac_up_alt else (nac_gs if nac_gs else nac_loc))
 regs_json = cargar_json()
-regs_respaldo_all = datos_combinados(incluir_gs=True)
+regs_respaldo_all = _regs_comb_all_rerun
 ficha_sku_hist, teo_bod_sku_hist = construir_respaldo_desde_historial(regs_respaldo_all)
 
 for k_s, info_h in ficha_sku_hist.items():
@@ -2626,8 +3052,11 @@ st.caption(
     f"Periodo: `{'HABILITADO' if st.session_state['per_abierto'] else 'INHABILITADO'}`"
 )
 
-if es_admin and st.session_state["errores_ui"]:
-    st.warning("Incidencias registradas en esta sesión: " + " || ".join(st.session_state["errores_ui"][-2:]))
+if st.session_state["errores_ui"]:
+    if es_admin:
+        st.warning("Incidencias registradas en esta sesión: " + " || ".join(st.session_state["errores_ui"][-2:]))
+    else:
+        st.error("Aviso del sistema (no se confirmó escritura/log): " + st.session_state["errores_ui"][-1])
 
 reversos_pend_all = [
     r for r in regs_json
@@ -2647,8 +3076,10 @@ if es_admin:
         f"Etiquetas A4 (~5,8×2,5 cm) [{len(st.session_state['cola_etiquetas'])}]",
         f"Exportación, Detalle & {PESTANA_LOGS_GS}",
     ]
+    if TAB_GERENCIA_APROBADO: titulos_tabs.append("Gerencia (APROBADO TX)")
     tabs_obj = st.tabs(titulos_tabs)
     tab_op, tab_rev_adm, tab_dash, tab_etq, tab_exp = tabs_obj[0], tabs_obj[1], tabs_obj[2], tabs_obj[3], tabs_obj[4]
+    tab_ger = tabs_obj[5] if (TAB_GERENCIA_APROBADO and len(tabs_obj)>5) else None
 else:
     titulos_tabs = [
         "Operación y Captura de Campo",
@@ -2659,6 +3090,11 @@ else:
     tab_op, tab_rev_cus, tab_etq = tabs_obj[0], tabs_obj[1], tabs_obj[2]
     tab_dash = None
     tab_exp = None
+    tab_ger = None
+
+if es_admin and tab_ger is not None:
+    with tab_ger:
+        render_tab_gerencia_aprobado(regs_json)
 
 if not es_admin and tab_rev_cus is not None:
     with tab_rev_cus:
@@ -3219,7 +3655,7 @@ with tab_op:
                 if marcar_etq:
                     agregar_etiqueta_cola(cod_sku, desc_r, bod_norm, ubic, usuario_lbl=usuario, copias=copias_etq)
                 consolidar_estado_sku_en_json(periodo_act, bod_norm, cod_sku, st_teo_r)
-                ok_g, est_g, tx_g = enviar_gs(nuevo)
+                ok_g, est_g, tx_g = enviar_gs(nuevo, modo_dup="sobreescribir")
                 _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[:-1])
                 st.session_state["cap_v"] += 1
                 st.session_state["sku_pend_scan"] = ""
@@ -3252,6 +3688,9 @@ with tab_op:
     st.caption("REPORTES Y TRAZABILIDAD")
     st.markdown("### Últimos Registros")
     prev_df = df_rep.copy() if not df_rep.empty else pd.DataFrame(columns=COLS_REP)
+    if not prev_df.empty and "COD_SKU" in prev_df.columns:
+        if "ABCXYZ" not in prev_df.columns: prev_df["ABCXYZ"] = ""
+        prev_df["ABCXYZ"] = prev_df.apply(lambda r: r["ABCXYZ"] if str(r.get("ABCXYZ","")).strip() else mapa_abcxyz.get(str(r.get("COD_SKU","") or "").strip().upper(),{}).get("ABCXYZ",""), axis=1)
     if not prev_df.empty and str(st.session_state.get("rol_act", "")).lower() == "custodio" and "Bodega" in prev_df.columns:
         prev_df = prev_df[prev_df["Bodega"].apply(norm_bod) == bod_norm].copy()
     render_tabla_segura(prev_df.iloc[::-1], ["Timestamp", "Bodega", "COD_SKU", "ABCXYZ", "Q", "DIFERENCIA", "ESTADO", "Estado_Reverso"], max_filas=6)
@@ -3267,22 +3706,7 @@ if tab_dash is not None:
             (df_base_rep["Q"] < 0) & (df_base_rep["Estado_Reverso"] == "PENDIENTE_REVERSO")
         ] if not df_base_rep.empty else pd.DataFrame(columns=COLS_REP)
         if es_admin and not df_base_rep.empty and "Estado_Auditoria" in df_base_rep.columns:
-            _est_aud = df_base_rep["Estado_Auditoria"].fillna("").astype(str).str.strip().str.upper()
-            _est_op = df_base_rep["ESTADO"].fillna("").astype(str).str.strip().str.upper() if "ESTADO" in df_base_rep.columns else ""
-            _dif_nz = df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0)
-            _cand_cuar = (
-                (_est_aud == "POR AUTORIZAR (CUARENTENA)")
-                | (
-                    (_est_aud != "AUTORIZADO")
-                    & (~_est_aud.str.startswith("REVERSO_RECHAZADO"))
-                    & (
-                        _est_op.isin(["SOBRANTE", "FALTANTE"])
-                        if not isinstance(_est_op, str)
-                        else False
-                    )
-                )
-            )
-            _cuar_df = df_base_rep[_cand_cuar & _dif_nz]
+            _cuar_df = df_base_rep[(df_base_rep["Estado_Auditoria"].astype(str).str.upper().str.strip().isin({"POR AUTORIZAR (CUARENTENA)", "REVISAR_DIF", "PENDIENTE_AUTORIZACION", "POR_AUTORIZAR"})) & (df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0))]
             if not _cuar_df.empty:
                 st.markdown("#### Autorizacion de Diferencias (Sobrantes y Faltantes)")
                 _opts_cuar = list(dict.fromkeys([f"{str(r.get('Periodo','')).strip()} | {norm_bod(r.get('Bodega',''))} | {norm_mayus_limpio(r.get('COD_SKU',''))} | Teo:{num_es(r.get('QSA_Teorico',0))} | Dif:{num_es(r.get('DIFERENCIA',0))} | TX:{str(r.get('ID_Tx','')).strip()}" for _, r in _cuar_df.iterrows()]))
@@ -3372,6 +3796,26 @@ if tab_dash is not None:
                 f"&nbsp;|&nbsp; **CUADRADO (OK):** `{ok_cnt}` &nbsp;|&nbsp; **Tx PENDIENTE_REVERSO:** `{pend_r_cnt}`"
             )
             df_bod_av = construir_resumen_bodega(df_rep, nac_rows, muestreo=muestreo_rep, bodega_filtro=f_bod)
+            if not df_bod_av.empty:
+                _aut_b = df_rep[df_rep["Estado_Auditoria"].astype(str).str.strip().str.upper() == "AUTORIZADO"].groupby("Bodega")["COD_SKU"].nunique().to_dict() if "Estado_Auditoria" in df_rep.columns else {}
+                _dv = df_bod_av.assign(Autorizados=df_bod_av["Bodega"].map(lambda b: int(_aut_b.get(b, 0))))[["Bodega", "SKU_Teoricos", "SKU_Contados", "Avance_Pct", "Sobrantes", "Faltantes", "Autorizados", "Cuadrados"]]
+                st.markdown("**Avance por Bodega para Custodios**")
+                render_tabla_segura(_dv, list(_dv.columns), max_filas=20)
+            if "Correo_Usuario" in df_rep.columns and not df_rep.empty:
+                _tc = pd.to_datetime(df_rep["Timestamp"], errors="coerce")
+                _da = df_rep.assign(_ts=_tc).groupby("Correo_Usuario", as_index=False).agg(Bodegas=("Bodega", lambda x: ", ".join(sorted(set(str(v) for v in x if str(v).strip())))), Tx_Total=("ID_Tx", "count"), Ultimo_Registro=("_ts", "max")).sort_values("Ultimo_Registro", ascending=False)
+                _ah = pd.Timestamp.now()
+                _dt_u = pd.to_datetime(_da["Ultimo_Registro"], errors="coerce")
+                if getattr(_dt_u.dt, "tz", None) is not None:
+                    _dt_u = _dt_u.dt.tz_convert(None)
+                _ah_n = pd.Timestamp(_ah)
+                if _ah_n.tzinfo is not None:
+                    _ah_n = _ah_n.tz_convert(None)
+                _da["Estado_Login"] = _dt_u.apply(lambda x: "ACTIVO / TRABAJANDO" if pd.notna(x) and (_ah_n - x).total_seconds() <= 7200 else "INACTIVO / SIN REPORTE RECIENTE")
+                _da["Ultimo_Registro"] = _dt_u.dt.strftime("%Y-%m-%d %H:%M:%S").fillna("-")
+                st.markdown("**Estado de Login y Actividad de Custodios**")
+                render_tabla_segura(_da[["Correo_Usuario", "Estado_Login", "Bodegas", "Tx_Total", "Ultimo_Registro"]], ["Correo_Usuario", "Estado_Login", "Bodegas", "Tx_Total", "Ultimo_Registro"], max_filas=25)
+
             st.divider()
             render_graficos_avance_operativo(df_bod_av)
             st.divider()
@@ -3537,3 +3981,24 @@ if tab_exp is not None:
             render_tabla_segura(df_logs, COLS_LOG_UI, max_filas=40)
         else:
             st.info("Sin errores registrados en este momento.")
+
+
+def _aplicar_tema_grafico(fig, fondo_claro=False):
+    if fig is None:
+        return fig
+    if fondo_claro:
+        bg, fg, grid = "#FFFFFF", "#0F172A", "rgba(15,23,42,0.14)"
+    else:
+        bg, fg, grid = "#162033", "#F1F5F9", "rgba(226,232,240,0.18)"
+    try:
+        fig.update_layout(
+            paper_bgcolor=bg,
+            plot_bgcolor=bg,
+            font=dict(color=fg),
+            xaxis=dict(color=fg, gridcolor=grid, tickfont=dict(color=fg)),
+            yaxis=dict(color=fg, gridcolor=grid, tickfont=dict(color=fg)),
+            legend=dict(font=dict(color=fg)),
+        )
+    except Exception:
+        pass
+    return fig
