@@ -3710,7 +3710,8 @@ if tab_dash is not None:
         if es_admin and not df_base_rep.empty:
             _no_cerrado = ~_est_col.isin({"CONTADO", "CONCILIADO", "CUADRADO (OK)"})
             _dif_nz = df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0) if "DIFERENCIA" in df_base_rep.columns else True
-            _cuar_df = df_base_rep[_no_cerrado & _dif_nz]
+            _cuar_df = df_base_rep.loc[_no_cerrado & _dif_nz] if isinstance(_no_cerrado, pd.Series) and isinstance(_dif_nz, pd.Series) else df_base_rep[_no_cerrado & _dif_nz]
+            st.caption(f"DBG rev | admin={es_admin} | base={len(df_base_rep)} | cuar={len(_cuar_df)} | cols_ok={'ESTADO' in df_base_rep.columns and 'DIFERENCIA' in df_base_rep.columns}")
             if not _cuar_df.empty:
                 st.markdown("#### Autorizacion de Diferencias (Sobrantes y Faltantes)")
                 _opts_cuar = list(dict.fromkeys([f"{str(r.get('Periodo','')).strip()} | {norm_bod(r.get('Bodega',''))} | {norm_mayus_limpio(r.get('COD_SKU',''))} | Teo:{num_es(r.get('QSA_Teorico',0))} | Dif:{num_es(r.get('DIFERENCIA',0))} | TX:{str(r.get('ID_Tx','')).strip()}" for _, r in _cuar_df.iterrows()]))
