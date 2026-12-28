@@ -271,7 +271,7 @@ nac_path = resolver_ruta(r"D:\Bases\MICRO\NAC.xlsx", "NAC.xlsx")
 json_path = resolver_ruta(r"D:\Bases\ADM LOG\toma_fisica_registros.json", "toma_fisica_registros.json")
 enviados_path = resolver_ruta(r"D:\Bases\ADM LOG\tx_enviados_gs.json", "tx_enviados_gs.json")
 logs_path = resolver_ruta(r"D:\Bases\ADM LOG\toma_fisica_logs.json", "toma_fisica_logs.json")
-WEB_APP_URL = "https://script.google.com/macros/s/TU_ID_REAL/exec"
+WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxGk8xG7zUy0vu-OUXwgg_qlUS8lmNlU1bh_CygmJkpieTt2jdfOkknoUjAKKis7EiA5g/exec"
 PESTANA_LOGS_GS = "Logs_UI"
 
 BODEGAS_OFICIALES = ["01", "03", "04", "05", "3V", "5V"]
@@ -4011,5 +4011,6 @@ def _aplicar_tema_grafico(fig, fondo_claro=False):
     except Exception:
         pass
     return fig
+
 
 
