@@ -11,3 +11,7 @@ V9.13_dev/extraccion_micro_tx.json
 V9.13_dev/backups/
 huella_login_custodios.json
 .streamlit/secrets.toml
+*_BACKUP_*.py
+*_BAK_*.py
+contabilizados_tx_hist.csv
+reporte_contable_*.csv
