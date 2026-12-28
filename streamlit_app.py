@@ -3702,11 +3702,15 @@ if tab_dash is not None:
             _ag_r, _tot_r = sincronizar_gs_a_json(forzar_refresco=True)
             st.session_state["ultimo_tx_resumen"] = f"<b>Sync GS -> JSON:</b> {_ag_r} nuevos de {_tot_r} registros remotos."
             st.rerun()
+        _est_col = df_base_rep["ESTADO"].astype(str).str.upper().str.strip() if (not df_base_rep.empty and "ESTADO" in df_base_rep.columns) else pd.Series([], dtype=str)
+        _rev_col = df_base_rep["Estado_Reverso"].astype(str).str.upper().str.strip() if (not df_base_rep.empty and "Estado_Reverso" in df_base_rep.columns) else pd.Series([], dtype=str)
         pend_rev_df = df_base_rep[
-            (df_base_rep["Q"] < 0) & (df_base_rep["Estado_Reverso"] == "PENDIENTE_REVERSO")
+            (df_base_rep["Q"] < 0) & (_rev_col.isin({"PENDIENTE_REVERSO", "PENDIENTE_APROBACION"}))
         ] if not df_base_rep.empty else pd.DataFrame(columns=COLS_REP)
-        if es_admin and not df_base_rep.empty and "Estado_Auditoria" in df_base_rep.columns:
-            _cuar_df = df_base_rep[(df_base_rep["Estado_Auditoria"].astype(str).str.upper().str.strip().isin({"PENDIENTE_APROBACION", "PENDIENTE_REVERSO", "POR_AUTORIZAR"})) & (df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0))]
+        if es_admin and not df_base_rep.empty:
+            _no_cerrado = ~_est_col.isin({"CONTADO", "CONCILIADO", "CUADRADO (OK)"})
+            _dif_nz = df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0) if "DIFERENCIA" in df_base_rep.columns else True
+            _cuar_df = df_base_rep[_no_cerrado & _dif_nz]
             if not _cuar_df.empty:
                 st.markdown("#### Autorizacion de Diferencias (Sobrantes y Faltantes)")
                 _opts_cuar = list(dict.fromkeys([f"{str(r.get('Periodo','')).strip()} | {norm_bod(r.get('Bodega',''))} | {norm_mayus_limpio(r.get('COD_SKU',''))} | Teo:{num_es(r.get('QSA_Teorico',0))} | Dif:{num_es(r.get('DIFERENCIA',0))} | TX:{str(r.get('ID_Tx','')).strip()}" for _, r in _cuar_df.iterrows()]))
