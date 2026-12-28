@@ -1249,58 +1249,58 @@ def preparar_df_contable(df_in, bloquear_pendientes=True):
 def leer_gs():
     out = []
     try:
-        r = requests.get(
-            f"{WEB_APP_URL}?action=list",
-            headers={"User-Agent": "Mozilla/5.0"},
-            verify=False,
-            timeout=10,
-            allow_redirects=True,
-        )
-        if r.status_code == 200:
-            txt = (r.text or "").strip()
-            if txt.startswith("[") or txt.startswith("{"):
-                data = json.loads(txt)
-                filas = data if isinstance(data, list) else next((data[k] for k in ["registros", "data", "rows", "items"] if isinstance(data.get(k), list)), [])
-                for it in filas:
-                    if isinstance(it, dict):
-                        d = {c: it.get(c, it.get("Q(SA) TEÓRICO", it.get("Q(SA) TEORICO", ""))) for c in COLS_REP}
-                        if d.get("ID_Tx") or d.get("COD_SKU"):
-                            out.append(d)
-                    elif isinstance(it, list) and len(it) >= 8 and str(it[0]).strip().lower() not in ["periodo", "fecha"]:
-                        d = {c: (it[i] if i < len(it) else "") for i, c in enumerate(COLS_REP)}
-                        if d.get("ID_Tx") or d.get("COD_SKU"):
-                            out.append(d)
-    except Exception as e:
-        log_err(f"GS leer: {e}", origen="GS_GET")
+        _u_gs = str(st.session_state.get("fuente_gs_url", "") or "")
+        _sid = _u_gs.split("/d/", 1)[1].split("/", 1)[0] if "/d/" in _u_gs else "18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M"
+        for _sh in ["Data Fons Consolidado - Toma Fisica", "Registros", "TomaFisica", "Toma_Fisica", "Reporte", "Datos", "Consolidado"]:
+            _rg = requests.get(f"https://docs.google.com/spreadsheets/d/{_sid}/gviz/tq?tqx=out:csv&sheet={_sh}", headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=10, allow_redirects=True)
+            _tg = (_rg.text or "").strip()
+            if _rg.status_code == 200 and _tg and not _tg.startswith("<"):
+                _rows_g = [rw for rw in csv.reader(io.StringIO(_tg)) if any(str(c or "").strip() for c in rw)]
+                if len(_rows_g) >= 2:
+                    _hdr = [norm_mayus_limpio(c) for c in _rows_g[0]]
+                    for _rw in _rows_g[1:]:
+                        _d = {c: "" for c in COLS_REP}
+                        for _ci, _c in enumerate(COLS_REP):
+                            if _c.upper() in _hdr:
+                                _idx_h = _hdr.index(_c.upper())
+                                _d[_c] = _rw[_idx_h] if _idx_h < len(_rw) else ""
+                            elif _ci < len(_rw):
+                                _d[_c] = _rw[_ci]
+                        if not norm_mayus_limpio(_d.get("Diferencia", "")) and "DIFERENCIA" in _hdr:
+                            _d["Diferencia"] = _rw[_hdr.index("DIFERENCIA")] if _hdr.index("DIFERENCIA") < len(_rw) else ""
+                        if not norm_mayus_limpio(_d.get("ID_Tx", "")):
+                            _d["ID_Tx"] = _rw[_hdr.index("ID_TXATI")] if "ID_TXATI" in _hdr and _hdr.index("ID_TXATI") < len(_rw) else ""
+                        if norm_mayus_limpio(_d.get("ID_Tx", "")) or norm_mayus_limpio(_d.get("COD_SKU", "")):
+                            out.append(_d)
+                if out:
+                    break
+    except Exception as _eg:
+        log_err(f"GS sheet leer: {_eg}", origen="GS_SHEET")
     if not out:
         try:
-            _u_gs = str(st.session_state.get("fuente_gs_url", "") or "")
-            _sid = _u_gs.split("/d/", 1)[1].split("/", 1)[0] if "/d/" in _u_gs else "18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M"
-            for _sh in ["Data Fons Consolidado - Toma Fisica", "Registros", "TomaFisica", "Toma_Fisica", "Reporte", "Datos", "Consolidado"]:
-                _rg = requests.get(f"https://docs.google.com/spreadsheets/d/{_sid}/gviz/tq?tqx=out:csv&sheet={_sh}", headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=10, allow_redirects=True)
-                _tg = (_rg.text or "").strip()
-                if _rg.status_code == 200 and _tg and not _tg.startswith("<"):
-                    _rows_g = [rw for rw in csv.reader(io.StringIO(_tg)) if any(str(c or "").strip() for c in rw)]
-                    if len(_rows_g) >= 2:
-                        _hdr = [norm_mayus_limpio(c) for c in _rows_g[0]]
-                        for _rw in _rows_g[1:]:
-                            _d = {c: "" for c in COLS_REP}
-                            for _ci, _c in enumerate(COLS_REP):
-                                if _c.upper() in _hdr:
-                                    _idx_h = _hdr.index(_c.upper())
-                                    _d[_c] = _rw[_idx_h] if _idx_h < len(_rw) else ""
-                                elif _ci < len(_rw):
-                                    _d[_c] = _rw[_ci]
-                            if not norm_mayus_limpio(_d.get("Diferencia", "")) and "DIFERENCIA" in _hdr:
-                                _d["Diferencia"] = _rw[_hdr.index("DIFERENCIA")] if _hdr.index("DIFERENCIA") < len(_rw) else ""
-                            if not norm_mayus_limpio(_d.get("ID_Tx", "")):
-                                _d["ID_Tx"] = _rw[_hdr.index("ID_TXATI")] if "ID_TXATI" in _hdr and _hdr.index("ID_TXATI") < len(_rw) else ""
-                            if norm_mayus_limpio(_d.get("ID_Tx", "")) or norm_mayus_limpio(_d.get("COD_SKU", "")):
-                                out.append(_d)
-                    if out:
-                        break
-        except Exception as _eg:
-            log_err(f"GS sheet leer: {_eg}", origen="GS_SHEET")
+            r = requests.get(
+                f"{WEB_APP_URL}?action=list",
+                headers={"User-Agent": "Mozilla/5.0"},
+                verify=False,
+                timeout=10,
+                allow_redirects=True,
+            )
+            if r.status_code == 200:
+                txt = (r.text or "").strip()
+                if txt.startswith("[") or txt.startswith("{"):
+                    data = json.loads(txt)
+                    filas = data if isinstance(data, list) else next((data[k] for k in ["registros", "data", "rows", "items"] if isinstance(data.get(k), list)), [])
+                    for it in filas:
+                        if isinstance(it, dict):
+                            d = {c: it.get(c, it.get("Q(SA) TEÓRICO", it.get("Q(SA) TEORICO", ""))) for c in COLS_REP}
+                            if d.get("ID_Tx") or d.get("COD_SKU"):
+                                out.append(d)
+                        elif isinstance(it, list) and len(it) >= 8 and str(it[0]).strip().lower() not in ["periodo", "fecha"]:
+                            d = {c: (it[i] if i < len(it) else "") for i, c in enumerate(COLS_REP)}
+                            if d.get("ID_Tx") or d.get("COD_SKU"):
+                                out.append(d)
+        except Exception as e:
+            log_err(f"GS leer: {e}", origen="GS_GET")
     if True:
         try:
             import re, zipfile, xml.etree.ElementTree as ET
