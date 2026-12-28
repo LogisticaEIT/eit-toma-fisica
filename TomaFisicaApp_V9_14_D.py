@@ -1425,12 +1425,12 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         if modo_dup == "duplicar":
             tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
     _fila_gs = armar_payload_gs(reg, tx_env)
-    payload = {"accion": "insertar", "modo": "insertar", "id_tx": tx_env, "row": _fila_gs, "values": _fila_gs}
+    payload = {"accion": "insertar", "action": "insertar", "modo": "insertar", "hoja": "Data Fons Consolidado - Toma Fisica", "sheet": "Data Fons Consolidado - Toma Fisica", "id_tx": tx_env, "row": _fila_gs, "values": _fila_gs}
     try:
         r = requests.post(
             WEB_APP_URL,
-            json=payload,
-            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "text/plain; charset=utf-8", "User-Agent": "Mozilla/5.0"},
             verify=False,
             timeout=20,
             allow_redirects=True,
