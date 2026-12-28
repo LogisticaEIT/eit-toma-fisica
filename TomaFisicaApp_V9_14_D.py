@@ -1420,7 +1420,7 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         conocidos = {norm_mayus_limpio(x.get("ID_Tx", "")) for x in leer_gs()} | ids_enviados()
     tx_env = tx
     if tx and tx in conocidos:
-        if modo_dup == "omitir":
+        if False and modo_dup == "omitir":
             return True, "omitido", tx
         if modo_dup == "duplicar":
             tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
