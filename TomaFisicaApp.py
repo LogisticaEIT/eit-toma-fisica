@@ -1425,7 +1425,7 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         if modo_dup == "duplicar":
             tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
     _fila_gs = armar_payload_gs(reg, tx_env)
-    payload = {"accion": "sobreescribir", "modo_dup": modo_dup, "id_tx": tx_env, "row": _fila_gs} if modo_dup == "sobreescribir" else _fila_gs
+    payload = {"accion": "sobreescribir", "modo_dup": modo_dup, "id_tx": tx_env, "row": _fila_gs} if (modo_dup == "sobreescribir" and tx and tx in conocidos) else _fila_gs
     try:
         r = requests.post(
             WEB_APP_URL,
@@ -3802,7 +3802,7 @@ if tab_dash is not None:
                 st.markdown("**Avance por Bodega para Custodios**")
                 render_tabla_segura(_dv, list(_dv.columns), max_filas=20)
             if "Correo_Usuario" in df_rep.columns and not df_rep.empty:
-                _tc = pd.to_datetime(df_rep["Timestamp"], errors="coerce")
+                _tc = pd.to_datetime(df_rep["Timestamp"], errors="coerce", utc=True).dt.tz_convert("America/Guayaquil").dt.tz_localize(None)
                 _da = df_rep.assign(_ts=_tc).groupby("Correo_Usuario", as_index=False).agg(Bodegas=("Bodega", lambda x: ", ".join(sorted(set(str(v) for v in x if str(v).strip())))), Tx_Total=("ID_Tx", "count"), Ultimo_Registro=("_ts", "max")).sort_values("Ultimo_Registro", ascending=False)
                 _ah = pd.Timestamp.now()
                 _dt_u = pd.to_datetime(_da["Ultimo_Registro"], errors="coerce")
