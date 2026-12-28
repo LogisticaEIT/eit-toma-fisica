@@ -1425,7 +1425,7 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         if modo_dup == "duplicar":
             tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
     _fila_gs = armar_payload_gs(reg, tx_env)
-    payload = {"accion": "insertar", "modo": ("sobreescribir" if modo_dup == "sobreescribir" else "insertar"), "id_tx": tx_env, "row": [0.0 if (isinstance(x, float) and not math.isfinite(x)) else x for x in _fila_gs], "values": [0.0 if (isinstance(x, float) and not math.isfinite(x)) else x for x in _fila_gs]}
+    payload = {"accion": "insertar", "modo": "insertar", "id_tx": tx_env, "row": [0.0 if (isinstance(x, float) and not math.isfinite(x)) else x for x in _fila_gs], "values": [0.0 if (isinstance(x, float) and not math.isfinite(x)) else x for x in _fila_gs]}
     try:
         r = requests.post(
             WEB_APP_URL,
