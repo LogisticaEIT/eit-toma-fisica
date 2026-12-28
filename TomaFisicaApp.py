@@ -1433,8 +1433,10 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
             verify=False,
             timeout=20,
-            allow_redirects=True,
+            allow_redirects=False,
         )
+        if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("Location"):
+            r = requests.get(r.headers["Location"], headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=20)
         txt = (r.text or "").strip()
         _ok = False
         if r.status_code == 200 and txt and not txt.lstrip().startswith("<"):
