@@ -3706,7 +3706,7 @@ if tab_dash is not None:
             (df_base_rep["Q"] < 0) & (df_base_rep["Estado_Reverso"] == "PENDIENTE_REVERSO")
         ] if not df_base_rep.empty else pd.DataFrame(columns=COLS_REP)
         if es_admin and not df_base_rep.empty and "Estado_Auditoria" in df_base_rep.columns:
-            _cuar_df = df_base_rep[(df_base_rep["Estado_Auditoria"].astype(str).str.upper().str.strip().isin({"POR AUTORIZAR (CUARENTENA)", "REVISAR_DIF", "PENDIENTE_AUTORIZACION", "POR_AUTORIZAR"})) & (df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0))]
+            _cuar_df = df_base_rep[(df_base_rep["Estado_Auditoria"].astype(str).str.upper().str.strip().isin({"PENDIENTE_APROBACION", "PENDIENTE_REVERSO", "POR_AUTORIZAR"})) & (df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0))]
             if not _cuar_df.empty:
                 st.markdown("#### Autorizacion de Diferencias (Sobrantes y Faltantes)")
                 _opts_cuar = list(dict.fromkeys([f"{str(r.get('Periodo','')).strip()} | {norm_bod(r.get('Bodega',''))} | {norm_mayus_limpio(r.get('COD_SKU',''))} | Teo:{num_es(r.get('QSA_Teorico',0))} | Dif:{num_es(r.get('DIFERENCIA',0))} | TX:{str(r.get('ID_Tx','')).strip()}" for _, r in _cuar_df.iterrows()]))
