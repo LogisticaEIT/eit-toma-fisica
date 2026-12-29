@@ -2861,13 +2861,7 @@ if es_admin:
 
 incluir_gs_rep = True
 origen_label = "Local + GS"
-import time as _t_cache
-_now_c = _t_cache.time()
-_c_comb = st.session_state.get('_cache_comb_gs')
-if not _c_comb or (_now_c - _c_comb[0]) > 120:
-    _c_comb = (_now_c, datos_combinados(incluir_gs=True))
-    st.session_state['_cache_comb_gs'] = _c_comb
-_regs_comb_all_rerun = _c_comb[1]
+_regs_comb_all_rerun = datos_combinados(incluir_gs=True)
 df_base_rep = prep_df(_regs_comb_all_rerun)
 if not es_admin and not df_base_rep.empty:
     _bods_set = {norm_bod(b) for b in (bods_perm or []) if norm_bod(b)}
@@ -3037,11 +3031,7 @@ for k_s, v_d in dm_up.items():
 nac_rows = nac_up if nac_up else (nac_up_alt if nac_up_alt else (nac_gs if nac_gs else nac_loc))
 regs_json = cargar_json()
 regs_respaldo_all = _regs_comb_all_rerun
-_c_hist = st.session_state.get('_cache_hist_sku')
-if not _c_hist or (_now_c - _c_hist[0]) > 120:
-    _c_hist = (_now_c, construir_respaldo_desde_historial(regs_respaldo_all))
-    st.session_state['_cache_hist_sku'] = _c_hist
-ficha_sku_hist, teo_bod_sku_hist = _c_hist[1]
+ficha_sku_hist, teo_bod_sku_hist = construir_respaldo_desde_historial(regs_respaldo_all)
 
 for k_s, info_h in ficha_sku_hist.items():
     dict_maestro.setdefault(k_s, {})
