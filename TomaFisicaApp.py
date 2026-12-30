@@ -260,7 +260,7 @@ def resolver_ruta(win_path, rel_name):
 
 
 def fecha_arch(path):
-    if os.path.exists(path):
+    if not path or not os.path.exists(path):
         try:
             return datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M:%S")
         except Exception:
