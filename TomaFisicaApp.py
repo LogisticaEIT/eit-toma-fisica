@@ -2917,7 +2917,10 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     if _seed_usr and not st.session_state.get("usr_in"):
         st.session_state["usr_in"] = _seed_usr
     _def_usr = st.session_state.get("usr_in") or _seed_usr
+    if _q_cust and "@" in _q_cust and st.session_state.get("usr_in") != _q_cust and not st.session_state.get("_usr_manual_edit"):
+        st.session_state["usr_in"] = _q_cust
     usuario = st.text_input("Correo Usuario / Custodio:", value=_def_usr, placeholder="tucorreo@dominio.com", key="usr_in").strip().lower()
+    st.session_state["_usr_manual_edit"] = True
     if usuario and "@" in usuario and usuario != "tucorreo@dominio.com":
         try:
             if hasattr(st, "query_params"):
