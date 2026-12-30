@@ -3824,7 +3824,7 @@ if tab_dash is not None:
         if es_admin and not df_base_rep.empty:
             _base_idx = df_base_rep.reset_index(drop=True)
             _est_col = _base_idx["ESTADO"].astype(str).str.upper().str.strip() if "ESTADO" in _base_idx.columns else pd.Series("", index=_base_idx.index, dtype=str)
-            _no_cerrado = ~_est_col.isin({"CONTADO", "CONCILIADO", "CONTADO"})
+            _no_cerrado = ~_est_col.isin({"CONTADO", "CONCILIADO"})
             _dif_nz = _base_idx["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0) if "DIFERENCIA" in _base_idx.columns else pd.Series(True, index=_base_idx.index)
             _cuar_df = _base_idx.loc[_no_cerrado & _dif_nz].copy()
             st.caption(f"DBG rev | admin={es_admin} | base={len(_base_idx)} | cuar={len(_cuar_df)} | cols_ok={'ESTADO' in _base_idx.columns and 'DIFERENCIA' in _base_idx.columns}")
@@ -4041,7 +4041,7 @@ if tab_exp is not None:
             if _col_aut:
                 _mask_aut = _df_m[_col_aut].astype(str).str.strip().str.upper().isin(['SI', 'SÍ', 'TRUE', '1', 'AUTORIZADO', 'APROBADO', 'OK'])
                 _df_m = _df_m[_mask_aut]
-            _mask_sq = _df_m['ESTADO'].astype(str).str.strip().str.upper().isin(['CONTADO', 'CUADRADO', 'OK']) if 'ESTADO' in _df_m.columns else pd.Series(False, index=_df_m.index)
+            _mask_sq = _df_m['ESTADO'].astype(str).str.strip().str.upper().isin(['CONTADO', 'CONCILIADO', 'CUADRADO', 'OK']) if 'ESTADO' in _df_m.columns else pd.Series(False, index=_df_m.index)
             _df_sq = _df_m[_mask_sq].copy()
             if not _df_sq.empty and all(c in _df_sq.columns for c in ['Bodega', 'COD_SKU']):
                 _df_sq = _df_sq.drop_duplicates(subset=['Bodega', 'COD_SKU'], keep='last')
