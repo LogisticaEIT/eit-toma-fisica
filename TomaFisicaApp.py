@@ -1079,7 +1079,7 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
                             break
                 except Exception:
                     pass
-    _res_gs = [enviar_gs(rg, modo_dup="sobreescribir") for rg in act]
+    _res_gs = [enviar_gs(rg, modo_dup="omitir") for rg in act]
     ok_n = sum(1 for r in _res_gs if isinstance(r, (list, tuple)) and r and r[0])
     _errs = [f"{r[1]} (tx={r[2]})" if len(r) > 2 else str(r[1]) for r in _res_gs if not (isinstance(r, (list, tuple)) and r and r[0]) and len(r) > 1]
     _det = (" | " + " ; ".join(dict.fromkeys(_errs))) if _errs else ""
@@ -1432,7 +1432,7 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         if modo_dup == "duplicar":
             tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
     _fila_gs = armar_payload_gs(reg, tx_env)
-    payload = {"accion": "sobreescribir", "modo_dup": modo_dup, "id_tx": tx_env, "row": _fila_gs} if (modo_dup == "sobreescribir" and tx and tx in conocidos) else _fila_gs
+    payload = _fila_gs
     try:
         r = requests.post(
             WEB_APP_URL,
@@ -3676,7 +3676,7 @@ with tab_op:
                 if marcar_etq:
                     agregar_etiqueta_cola(cod_sku, desc_r, bod_norm, ubic, usuario_lbl=usuario, copias=copias_etq)
                 consolidar_estado_sku_en_json(periodo_act, bod_norm, cod_sku, st_teo_r)
-                ok_g, est_g, tx_g = enviar_gs(nuevo, modo_dup="sobreescribir")
+                ok_g, est_g, tx_g = enviar_gs(nuevo, modo_dup="omitir")
                 _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[:-1])
                 st.session_state["cap_v"] += 1
                 st.session_state["sku_pend_scan"] = ""
@@ -3769,13 +3769,13 @@ if tab_dash is not None:
             if r_col1.button("Aprobar Reverso", use_container_width=True, key="btn_aprobar_rev"):
                 ok_r, reg_mod = resolver_reverso_pendiente(sel_tx_rev, aprobar=True, admin_usr=usuario)
                 if ok_r and reg_mod is not None:
-                    enviar_gs(reg_mod, modo_dup="sobreescribir")
+                    enviar_gs(reg_mod, modo_dup="omitir")
                     st.session_state["ultimo_tx_resumen"] = f"<b>Reverso aprobado:</b> <code>{html.escape(sel_tx_rev)}</code> y consolidado aplicado."
                     st.rerun()
             if r_col2.button("Rechazar Reverso", use_container_width=True, key="btn_rechazar_rev"):
                 ok_r, reg_mod = resolver_reverso_pendiente(sel_tx_rev, aprobar=False, admin_usr=usuario)
                 if ok_r and reg_mod is not None:
-                    enviar_gs(reg_mod, modo_dup="sobreescribir")
+                    enviar_gs(reg_mod, modo_dup="omitir")
                     st.session_state["ultimo_tx_resumen"] = f"<b>Reverso rechazado:</b> <code>{html.escape(sel_tx_rev)}</code>; no altera el consolidado oficial."
                     st.rerun()
         st.divider()
