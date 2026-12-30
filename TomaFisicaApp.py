@@ -302,7 +302,7 @@ COLS_LOG_UI = ["Timestamp", "Usuario", "Error_UI", "Enviado_GS"]
 # === CANON_ESTADOS_V9_14_D ===
 MAPA_ESTADOS = {
     "CONTADO": "CONTADO",
-    "CUADRADO (OK)": "CONCILIADO",
+    "CONTADO": "CONCILIADO",
     "CUADRADO OK": "CONCILIADO",
     "OK": "CONCILIADO",
     "CONCILIADO": "CONCILIADO",
@@ -386,18 +386,23 @@ def limpiar_costo_unit(v):
 
 
 def norm_est(v):
-    s = str(v or "").strip().upper()
-    if s in ["SOB", "SOBRANTE"]:
+    raw = str(v or "").strip().upper()
+    raw_s = "" if raw is None else str(raw)
+    if raw_s.strip().lower() in ("", "nan", "none", "nat"):
+        return ""
+    import re as _re
+    s = _re.sub(r"\s*\[[^\]]*\]", "", raw_s).strip()
+    if s in {"SOB", "SOBRANTE"}:
         return "SOBRANTE"
-    if s in ["FAL", "FALTANTE"]:
+    if s in {"FAL", "FALTANTE"}:
         return "FALTANTE"
-    if s in ["PENDIENTE_REVERSO", "PENDIENTE_APROBACION"]:
+    if s in {"PENDIENTE_REVERSO", "PENDIENTE_APROBACION"}:
         return "PENDIENTE_REVERSO"
-    if s in ["REVERSO_RECHAZADO", "RECHAZADO"]:
+    if s in {"REVERSO_RECHAZADO", "RECHAZADO"}:
         return "REVERSO_RECHAZADO"
-    if s in ["OK", "CUADRADO", "CUADRADO (OK)", "DE ACUERDO"]:
-        return "CUADRADO (OK)"
-    return s or "CUADRADO (OK)"
+    if s in {"OK", "CUADRADO", "CONTADO", "DE ACUERDO", ""}:
+        return "CONTADO"
+    return "CONTADO"
 
 
 def norm_estado_rev(v, q_val=0.0):
@@ -432,7 +437,7 @@ def calcular_dif_estado_costo(q_acum, st_teo, q_actual, c_unit, est_rev="NO_APLI
         estado = "FALTANTE"
         signo_costo = -1.0
     else:
-        estado = "CUADRADO (OK)"
+        estado = "CONTADO"
         signo_costo = 0.0
     costo_total = round(c_u * float(q_actual), 2)
     costo_dif = round(c_u * abs(dif_fisica) * signo_costo, 2)
@@ -547,6 +552,7 @@ def _guardar_modo_proc(modo_str):
         pass
 
 def calcular_clasificacion_abcxyz(skus_lista, nac_rows, dict_maestro, bod, muestreo=True):
+    import time as _t_perf; _t0_abc = _t_perf.perf_counter()
     """Calcula clasificación ABCXYZ combinando valor de inventario/facturación y variabilidad."""
     if not skus_lista:
         return {}
@@ -560,15 +566,16 @@ def calcular_clasificacion_abcxyz(skus_lista, nac_rows, dict_maestro, bod, muest
                 if sv and sv not in nac_map:
                     nac_map[sv] = row
 
+    _tok_c = ("COSTO", "PRECIO", "VAL_UNIT")
     items = []
     for sv in skus_lista:
         info = dict_maestro.get(sv, {})
         row_n = nac_map.get(sv)
         saldo_b = num_es(row_n[idx_b], max_abs=1e12) if (row_n and idx_b < len(row_n)) else 0.0
         c_u = resolver_costo_cascada(row_n, info, tope_costo=MAX_COSTO_UNIT)
-        if c_u <= 0:
+        if c_u <= 0 and info:
             c_u = next(
-                (limpiar_costo_unit(v) for k, v in info.items() if any(t in k.upper() for t in ["COSTO", "PRECIO", "VAL_UNIT"]) and limpiar_costo_unit(v) > 0),
+                (limpiar_costo_unit(v) for k, v in info.items() if any(t in str(k).upper() for t in _tok_c) and limpiar_costo_unit(v) > 0),
                 0.0,
             )
         val_inv = max(saldo_b, 0.0) * max(c_u, 0.0)
@@ -621,6 +628,7 @@ def calcular_clasificacion_abcxyz(skus_lista, nac_rows, dict_maestro, bod, muest
             "PROVEEDOR": prov_s,
             "Pct_Acum": round(pct_acum, 1),
         }
+    print(f"[PERF] ABCXYZ n={len(skus_lista)} bod={bod_n} ms={(_t_perf.perf_counter()-_t0_abc)*1000:.1f}")
     return resultado
 
 
@@ -788,9 +796,15 @@ def render_hoja_a4_etiquetas(cola, cod_label="LBL-EIT-A4", ancho_mm=58, alto_mm=
 def cargar_logs():
     if os.path.exists(logs_path):
         try:
+            _mt = os.path.getmtime(logs_path)
+            _c = st.session_state.get("_cache_logs_json")
+            if isinstance(_c, tuple) and _c[0] == _mt:
+                return list(_c[1])
             with open(logs_path, "r", encoding="utf-8") as f:
                 d = json.load(f)
-                return d if isinstance(d, list) else []
+                res = d if isinstance(d, list) else []
+            st.session_state["_cache_logs_json"] = (_mt, res)
+            return list(res)
         except Exception:
             return []
     return []
@@ -896,10 +910,16 @@ def cargar_json():
     regs = []
     if os.path.exists(json_path):
         try:
-            with open(json_path, "r", encoding="utf-8") as f:
-                d = json.load(f)
-                if isinstance(d, list):
-                    regs.extend(d)
+            _mt = os.path.getmtime(json_path)
+            _c = st.session_state.get("_cache_regs_json")
+            if isinstance(_c, tuple) and _c[0] == _mt:
+                regs.extend(_c[1])
+            else:
+                with open(json_path, "r", encoding="utf-8") as f:
+                    d = json.load(f)
+                    if isinstance(d, list):
+                        regs.extend(d)
+                st.session_state["_cache_regs_json"] = (_mt, list(regs))
         except Exception as e:
             log_err(f"JSON leer: {e}", origen="JSON")
     if isinstance(st.session_state.get("mem_regs"), list):
@@ -954,7 +974,7 @@ def _recalcular_lista_sku(lst, per_s, bod_s, sku_s, st_teo_k):
         est_consol = "FALTANTE"
         signo = -1.0
     else:
-        est_consol = "CUADRADO (OK)"
+        est_consol = "CONTADO"
         signo = 0.0
 
     camb = False
@@ -985,8 +1005,8 @@ def _recalcular_lista_sku(lst, per_s, bod_s, sku_s, st_teo_k):
             else:
                 _aut_prev = str(r.get("Estado_Auditoria", "")).strip().upper() == "AUTORIZADO" or "_AUTORIZADO]" in str(r.get("Motivo", "")).upper() or "[REV APROBADO" in str(r.get("Motivo", "")).upper()
                 if dif_consol == 0:
-                    r["ESTADO"] = "CUADRADO (OK)"
-                    r["Estado_Auditoria"] = "CUADRADO (OK)"
+                    r["ESTADO"] = "CONTADO"
+                    r["Estado_Auditoria"] = "CONTADO"
                 elif _aut_prev:
                     r["ESTADO"] = "AUTORIZADO"
                     r["Estado_Auditoria"] = "AUTORIZADO"
@@ -1084,9 +1104,9 @@ def consolidar_estado_sku_en_json(periodo_k, bod_k, sku_k, st_teo_k):
     bod_s = norm_bod(bod_k)
     sku_s = norm_mayus_limpio(sku_k)
     if not per_s or not bod_s or not sku_s:
-        return 0.0, 0.0, "CUADRADO (OK)"
+        return 0.0, 0.0, "CONTADO"
 
-    q_comp, dif_c, est_c = 0.0, 0.0, "CUADRADO (OK)"
+    q_comp, dif_c, est_c = 0.0, 0.0, "CONTADO"
     if isinstance(st.session_state.get("mem_regs"), list):
         _, q_comp, dif_c, est_c = _recalcular_lista_sku(st.session_state["mem_regs"], per_s, bod_s, sku_s, st_teo_k)
     try:
@@ -1117,7 +1137,7 @@ def resolver_reverso_pendiente(tx_id, aprobar=True, admin_usr=""):
         for r in lst:
             if norm_mayus_limpio(r.get("ID_Tx", "")) == tx_s:
                 r["Estado_Reverso"] = nuevo_est_rev
-                r["ESTADO"] = "CUADRADO (OK)" if aprobar else "REVERSO_RECHAZADO"
+                r["ESTADO"] = "CONTADO" if aprobar else "REVERSO_RECHAZADO"
                 mot_prev = str(r.get("Motivo", "")).strip()
                 nota = f"[REV {nuevo_est_rev} por {admin_usr} {datetime.now().strftime('%Y-%m-%d %H:%M')}]"
                 if nota not in mot_prev:
@@ -1240,7 +1260,7 @@ def preparar_df_contable(df_in, bloquear_pendientes=True):
             if mismo_dif and mismo_est:
                 omitidos_dup += 1
                 continue
-            r_dict["ESTADO"] = f"{est} [MODIFICADO_POST_REPORTE]" if est else "MODIFICADO_POST_REPORTE"
+            r_dict["ESTADO"] = norm_est(est or "CONTADO")
         out_rows.append(r_dict)
     return pd.DataFrame(out_rows, columns=df_in.columns), omitidos_dup, omitidos_pend
 
@@ -1400,7 +1420,11 @@ def armar_payload_gs(reg, tx_id):
             linea_v = _mapa_lin.get(sku_n, linea_v)
         except Exception:
             pass
-    tm_raw = reg.get("TM-MICRO", "") or reg.get("Estado_Auditoria", ""); tm_v = norm_mayus_limpio(tm_raw) or ("OK" if dif_v == 0 else "REVISAR_DIF")
+    est_v = norm_est(reg.get("ESTADO", ""))
+    tm_raw = reg.get("TM-MICRO", "") or reg.get("Estado_Auditoria", "")
+    tm_v = norm_mayus_limpio(tm_raw)
+    if tm_v not in {"OK", "REVISAR_DIF", "AUTORIZADO", "APROBADO", "AUDITADO", "CONCILIADO"}:
+        tm_v = "OK" if dif_v == 0 else "REVISAR_DIF"
     return [
         reg.get("Periodo", ""), tx_id, reg.get("Timestamp", ""), reg.get("Correo_Usuario", ""),
         reg.get("Ciudad", ""), fmt_txt(bod_n), ubic_n,
@@ -1412,12 +1436,18 @@ def armar_payload_gs(reg, tx_id):
 
 
 def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
+    import time as _t_perf; _t0_gs = _t_perf.perf_counter()
     if not norm_bod(reg.get("Bodega", "")) or not norm_mayus_limpio(reg.get("COD_SKU", "")) or not norm_mayus_limpio(reg.get("Ubicacion", "")) or num_es(reg.get("Q", 0)) == 0:
         log_err("GS bloqueado por registro incompleto o Q=0", origen="GS_GUARD")
         return False, "incompleto", norm_mayus_limpio(reg.get("ID_Tx", ""))
     tx = norm_mayus_limpio(reg.get("ID_Tx", ""))
     if conocidos is None:
-        conocidos = {norm_mayus_limpio(x.get("ID_Tx", "")) for x in leer_gs()} | ids_enviados()
+        _sc_k = "_gs_tx_conocidos_cache"
+        _cached_tx = st.session_state.get(_sc_k)
+        if not isinstance(_cached_tx, set):
+            _cached_tx = set()
+            st.session_state[_sc_k] = _cached_tx
+        conocidos = set(_cached_tx) | set(ids_enviados())
     tx_env = tx
     if tx and tx in conocidos:
         if False and modo_dup == "omitir":
@@ -1447,12 +1477,13 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
                 _ok = ("error" not in txt.lower()) and any(k in txt.lower() for k in ("ok","success","guardado"))
         if _ok and tx_env:
             conocidos.add(tx_env)
+            st.session_state.setdefault("_gs_tx_conocidos_cache", set()).add(tx_env)
             marcar_enviado(tx_env)
-            leer_gs.clear()
         else:
             log_err(f"GS sin confirmacion HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
-        _sc = getattr(r, "status_code", "?"); _tx = (getattr(r, "text", "") or "")[:140]; _est = ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")) if _ok else f"error_gs:HTTP{_sc}:{_tx}"; return _ok, _est, tx_env
+        _sc = getattr(r, "status_code", "?"); _tx = (getattr(r, "text", "") or "")[:140]; _est = ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")) if _ok else f"error_gs:HTTP{_sc}:{_tx}"; print(f"[PERF] GS_OK={_ok} HTTP={_sc} ms={(_t_perf.perf_counter()-_t0_gs)*1000:.1f}"); return _ok, _est, tx_env
     except Exception as e:
+        print(f"[PERF] GS_EXC ms={(_t_perf.perf_counter()-_t0_gs)*1000:.1f} err={e}")
         log_err(f"GS post exc: {e}", origen="GS_POST")
         return False, "error", tx_env
 
@@ -1752,7 +1783,7 @@ def _init_credenciales_gerencia():
     except Exception:
         _sec = {}
     if "correos_gerencia_act" not in st.session_state:
-        st.session_state["correos_gerencia_act"] = str(_sec.get("GERENCIA_EMAILS", "jlogistica.eit@gmail.com"))
+        st.session_state["correos_gerencia_act"] = str(_sec.get("GERENCIA_EMAILS", "lduran@ecuatorianaindustrial.com,dvenegas@ecuatorianaindustrial.com"))
     if "pin_gerencia_act" not in st.session_state:
         st.session_state["pin_gerencia_act"] = str(_sec.get("GERENCIA_PIN", "9482"))
 
@@ -1815,11 +1846,12 @@ def sincronizar_gs_a_json(forzar_refresco=False):
                 est_l=str(loc_r.get("ESTADO","")).strip().upper(); tm_l=str(loc_r.get("TM-MICRO","")).strip().upper()
                 _aprob_ger = cargar_aprobaciones_gerencia()
                 if est_l=="APROBADO" or tm_l=="APROBADO" or tx in _aprob_ger:
-                    loc_r["ESTADO"]="APROBADO"; loc_r["TM-MICRO"]="APROBADO"; continue
+                    loc_r["TM-MICRO"]="APROBADO"; loc_r["Estado_Auditoria"]="APROBADO"
+                    loc_r["ESTADO"]=norm_est(loc_r.get("ESTADO","")); continue
                 gs_aut=(str(r.get("ESTADO","")).strip().upper()=="AUTORIZADO" or str(r.get("Estado_Auditoria","")).strip().upper()=="AUTORIZADO" or str(r.get("TM-MICRO","")).strip().upper()=="AUTORIZADO")
                 if gs_aut and (est_l!="AUTORIZADO" or tm_l!="AUTORIZADO"):
                     loc_r["Estado_Auditoria"]="AUTORIZADO"; loc_r["TM-MICRO"]="AUTORIZADO"
-                    if est_l not in {"CUADRADO (OK)","AUTORIZADO"}: loc_r["ESTADO"]="AUTORIZADO"
+                    loc_r["ESTADO"]=norm_est(loc_r.get("ESTADO",""))
                     actualizados += 1
     if agregados > 0 or actualizados > 0:
         carpeta_json = os.path.dirname(json_path)
@@ -2087,7 +2119,7 @@ def construir_metricas_avance(df, nac_rows, muestreo=True):
             int(pend_skus), float(pct_avance), round(float(df_sku_u["Q_Neta"].sum()), 2) if not df_sku_u.empty else 0.0,
             int((df_sku_u["Estado_Neto"] == "SOBRANTE").sum()) if not df_sku_u.empty else 0,
             int((df_sku_u["Estado_Neto"] == "FALTANTE").sum()) if not df_sku_u.empty else 0,
-            int((df_sku_u["Estado_Neto"] == "CUADRADO (OK)").sum()) if not df_sku_u.empty else 0,
+            int((df_sku_u["Estado_Neto"] == "CONTADO").sum()) if not df_sku_u.empty else 0,
             round(float(df_sku_u["Costo_Total_Neto"].sum()), 2) if not df_sku_u.empty else 0.0,
             round(float(df_sku_u["Costo_Dif_Neto"].sum()), 2) if not df_sku_u.empty else 0.0,
         ])
@@ -2118,7 +2150,7 @@ def construir_resumen_bodega(df, nac_rows, muestreo=True, bodega_filtro="TODAS")
                 "Diferencia_Q_Tot": round(float(df_sku_u["Diferencia_Neta"].sum()), 2) if not df_sku_u.empty else 0.0,
                 "Sobrantes": int((df_sku_u["Estado_Neto"] == "SOBRANTE").sum()) if not df_sku_u.empty else 0,
                 "Faltantes": int((df_sku_u["Estado_Neto"] == "FALTANTE").sum()) if not df_sku_u.empty else 0,
-                "Cuadrados": int((df_sku_u["Estado_Neto"] == "CUADRADO (OK)").sum()) if not df_sku_u.empty else 0,
+                "Cuadrados": int((df_sku_u["Estado_Neto"] == "CONTADO").sum()) if not df_sku_u.empty else 0,
                 "Costo_Total_USD": round(float(df_sku_u["Costo_Total_Neto"].sum()), 2) if not df_sku_u.empty else 0.0,
                 "Costo_Dif_USD": round(float(df_sku_u["Costo_Dif_Neto"].sum()), 2) if not df_sku_u.empty else 0.0,
             })
@@ -2623,6 +2655,7 @@ def _normalizar_sku_clave(v):
     return txt.lstrip("0") or txt
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def cargar_sku_maestro_lineas(url_gs=""):
     mapa_lineas = {}
     u = str(url_gs or "").strip()
@@ -2669,6 +2702,7 @@ def resolver_linea_inventario(val_actual, cod_sku, mapa_lineas=None):
     return limpio or "SIN MOV"
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def cargar_fuente_gs_externa(url_gs):
     u = str(url_gs or "").strip()
     if not u or "/export?format=csv" in u:
@@ -2784,13 +2818,18 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         except Exception:
             pass
     st.session_state["usr_act"] = usuario
+    _perfil_u = ROLES_PERFIL.get(usuario, {})
+    st.session_state["rol_act"] = _perfil_u.get("rol", "CUSTODIO")
+    st.session_state["puede_autorizar_dif"] = usuario in _JEFATURA_EMAILS
+    st.session_state["puede_aprobar_ger"] = usuario in _GERENCIA_EMAILS
+    st.session_state["puede_imprimir_rep"] = _perfil_u.get("imprimir", True)
     _hl_p=pathlib.Path(__file__).resolve().parent/"huella_login_custodios.json"
     _hl_d=json.loads(_hl_p.read_text(encoding="utf-8")) if _hl_p.exists() else {}
     if "@" in usuario and usuario!="tucorreo@dominio.com":
         _ts=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         _hl_d[usuario]={"ultimo_login":_ts,"bodega":st.session_state.get("bod_act",""),"rol":"ADMIN" if str(usuario).strip().lower()=="jlogistica.eit@gmail.com" else "CUSTODIO"}
         _hl_p.write_text(json.dumps(_hl_d,ensure_ascii=False,indent=2),encoding="utf-8")
-    es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
+    es_admin = usuario in _ADMIN_PANEL_EMAILS or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
     bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
 
     _modo_anclado = _leer_modo_cfg()
@@ -2810,7 +2849,7 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     ciudad_def = ciudades[0].upper()
 
     _, _p_ini_s, _p_fin_s = _leer_per_cfg()
-    _es_admin_per = (usuario.strip().lower() in {"jlogistica.eit@gmail.com", "alexpajaritoruiz@icloud.com"}) or bool(st.session_state.get("es_admin", False))
+    _es_admin_per = (usuario.strip().lower() in _ADMIN_PANEL_EMAILS) or bool(st.session_state.get("es_admin", False))
     if _es_admin_per:
         _d_ini = st.date_input("Desde (Admin):", value=date.fromisoformat(_p_ini_s), key="f_ini_adm")
         _d_fin = st.date_input("Hasta (Admin):", value=date.fromisoformat(_p_fin_s), key="f_fin_adm")
@@ -2861,7 +2900,7 @@ if es_admin:
 
 incluir_gs_rep = True
 origen_label = "Local + GS"
-_regs_comb_all_rerun = datos_combinados(incluir_gs=True)
+_regs_comb_all_rerun = datos_combinados(incluir_gs=False)
 df_base_rep = prep_df(_regs_comb_all_rerun)
 if not es_admin and not df_base_rep.empty:
     _bods_set = {norm_bod(b) for b in (bods_perm or []) if norm_bod(b)}
@@ -2907,7 +2946,8 @@ if es_admin:
         f_col1.button("Periodo/Bod act.", on_click=sincronizar_filtros_operacion, use_container_width=True, key="btn_flt_act")
         f_col2.button("Ver todo", on_click=resetear_filtros_estadistica, use_container_width=True, key="btn_flt_all")
 
-        df_base_rep = prep_df(_regs_comb_all_rerun) if incluir_gs_rep else prep_df(datos_combinados(incluir_gs=False))
+        if not incluir_gs_rep:
+            df_base_rep = prep_df(datos_combinados(incluir_gs=False))
 
         periodos_disp = ["TODOS"] + sorted(set([periodo_act] + [p for p in df_base_rep["Periodo"].unique() if p]), reverse=True)
         if "flt_per" not in st.session_state or st.session_state["flt_per"] not in periodos_disp:
@@ -3031,13 +3071,21 @@ for k_s, v_d in dm_up.items():
 nac_rows = nac_up if nac_up else (nac_up_alt if nac_up_alt else (nac_gs if nac_gs else nac_loc))
 regs_json = cargar_json()
 regs_respaldo_all = _regs_comb_all_rerun
-ficha_sku_hist, teo_bod_sku_hist = construir_respaldo_desde_historial(regs_respaldo_all)
+_sig_hist = (len(regs_respaldo_all), tuple((r.get("ID_Tx", ""), r.get("SKU", ""), r.get("Bodega", ""), r.get("Cant_Fisica", "")) for r in regs_respaldo_all[-50:]))
+if st.session_state.get("_sig_respaldo_hist") == _sig_hist and "_cache_respaldo_hist" in st.session_state:
+    ficha_sku_hist, teo_bod_sku_hist = st.session_state["_cache_respaldo_hist"]
+else:
+    ficha_sku_hist, teo_bod_sku_hist = construir_respaldo_desde_historial(regs_respaldo_all)
+    st.session_state["_sig_respaldo_hist"] = _sig_hist
+    st.session_state["_cache_respaldo_hist"] = (ficha_sku_hist, teo_bod_sku_hist)
 
-for k_s, info_h in ficha_sku_hist.items():
-    dict_maestro.setdefault(k_s, {})
-    for campo_h, val_h in info_h.items():
-        if val_h and not dict_maestro[k_s].get(campo_h):
-            dict_maestro[k_s][campo_h] = val_h
+if st.session_state.get("_sig_dict_maestro_hist") != _sig_hist:
+    for k_s, info_h in ficha_sku_hist.items():
+        dict_maestro.setdefault(k_s, {})
+        for campo_h, val_h in info_h.items():
+            if val_h and not dict_maestro[k_s].get(campo_h):
+                dict_maestro[k_s][campo_h] = val_h
+    st.session_state["_sig_dict_maestro_hist"] = _sig_hist
 
 logs_json = cargar_logs()
 f_script = fecha_arch(RUTA_SCRIPT)
@@ -3132,22 +3180,27 @@ with tab_op:
     ya_aud = {
         norm_mayus_limpio(r.get("COD_SKU", ""))
         for r in regs_respaldo_all
-        if (not str(r.get("Periodo", "")).strip() or str(r.get("Periodo", "")).strip() == periodo_act or (_ym and _ym in str(r.get("Periodo", "")).strip()) or True) and norm_bod(r.get("Bodega", "")).lstrip("0") == _b_cmp and es_computable_en_consolidado(r) and norm_est(r.get("ESTADO", "")) in {"CUADRADO (OK)", "SOBRANTE", "FALTANTE"}
+        if (not str(r.get("Periodo", "")).strip() or str(r.get("Periodo", "")).strip() == periodo_act or (_ym and _ym in str(r.get("Periodo", "")).strip()) or True) and norm_bod(r.get("Bodega", "")).lstrip("0") == _b_cmp and es_computable_en_consolidado(r) and norm_est(r.get("ESTADO", "")) in {"CONTADO", "SOBRANTE", "FALTANTE"}
     }
 
     skus_base, desc_map = obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod_norm, muestreo=muestreo, regs_respaldo=regs_respaldo_all)
-    mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
-
-    # Ordenar SKUs por prioridad ABCXYZ y aplicar filtro de segmento + lote diario
-    _ord_abc = {"AX":0,"AY":1,"AZ":2,"BX":3,"BY":4,"BZ":5,"CX":6,"CY":7,"CZ":8}
-    skus_ordenados_abcxyz = sorted(
-        skus_base,
-        key=lambda s: (
-            _ord_abc.get(mapa_abcxyz.get(s, {}).get("ABCXYZ", "CZ"), 9),
-            -float(mapa_abcxyz.get(s, {}).get("Score", 0.0)),
-            s,
-        ),
-    )
+    _sig_abc = (periodo_act, bod_norm, len(skus_base), skus_base[:15] if skus_base else (), skus_base[-15:] if skus_base else (), len(nac_rows), bool(muestreo))
+    if st.session_state.get("_sig_mapa_abcxyz") == _sig_abc and "_cache_mapa_abcxyz" in st.session_state:
+        mapa_abcxyz, skus_ordenados_abcxyz = st.session_state["_cache_mapa_abcxyz"]
+        print(f"[PERF] ABCXYZ_CACHE_HIT bod={bod_norm}")
+    else:
+        mapa_abcxyz = calcular_clasificacion_abcxyz(skus_base, nac_rows, dict_maestro, bod_norm, muestreo=muestreo)
+        _ord_abc = {"AX":0,"AY":1,"AZ":2,"BX":3,"BY":4,"BZ":5,"CX":6,"CY":7,"CZ":8}
+        skus_ordenados_abcxyz = sorted(
+            skus_base,
+            key=lambda s: (
+                _ord_abc.get(mapa_abcxyz.get(s, {}).get("ABCXYZ", "CZ"), 9),
+                -float(mapa_abcxyz.get(s, {}).get("Score", 0.0)),
+                s,
+            ),
+        )
+        st.session_state["_sig_mapa_abcxyz"] = _sig_abc
+        st.session_state["_cache_mapa_abcxyz"] = (mapa_abcxyz, skus_ordenados_abcxyz)
 
     f_abc_col, f_lote_col, f_btn_col = st.columns([1.6, 1.8, 1.4])
     segs_disp = ["TODOS", "AX", "AY", "AZ", "BX", "BY", "BZ", "CX", "CY", "CZ", "SOLO_A", "SOLO_B", "SOLO_C", "SOLO_X", "SOLO_Y", "SOLO_Z"]
@@ -3218,23 +3271,30 @@ with tab_op:
       if _k: _em[_k]=norm_est(_r.get("ESTADO",""))
     def _ec(v):
      n=norm_mayus_limpio(v);sp=n.split("-",1)[1].strip() if "-" in n else n;return _em.get(n) or _em.get(sp) or ""
-    skus_unicos=sorted(skus_unicos,key=lambda v:0 if not _sku_es_auditado(v,ya_aud) else (2 if _ec(v)=="CUADRADO (OK)" else 1))
+    skus_unicos=sorted(skus_unicos,key=lambda v:0 if not _sku_es_auditado(v,ya_aud) else (2 if _ec(v)=="CONTADO" else 1))
     def _tc(v):
      if not _sku_es_auditado(v,ya_aud):return "[PENDIENTE]"
-     e=_ec(v);return "[AUD-OK CUADRADO]" if e=="CUADRADO (OK)" else f"[AUD-DIF {e or 'DIF'}]"
-    opts=['-- SELECCIONE O ESCANEE SKU --']+[f"{s} [{mapa_abcxyz.get(s,{}).get('ABCXYZ','CZ')} ] | {_tc(s)} {desc_map.get(s,'')}" for s in skus_unicos]
+     e=_ec(v);return "[AUD-OK CUADRADO]" if e=="CONTADO" else f"[AUD-DIF {e or 'DIF'}]"
+    _sig_opts = (bod_norm, cap_v, len(skus_unicos), tuple(sorted(_em.items())), len(ya_aud), st.session_state.get("_sig_mapa_abcxyz"))
+    if st.session_state.get("_sig_opts_cb") == _sig_opts and "_cache_opts_cb" in st.session_state:
+        opts, _rh_html = st.session_state["_cache_opts_cb"]
+    else:
+        opts=['-- SELECCIONE O ESCANEE SKU --']+[f"{s} [{mapa_abcxyz.get(s,{}).get('ABCXYZ','CZ')} ] | {_tc(s)} {desc_map.get(s,'')}" for s in skus_unicos]
+        _rh=[]
+        for _it in opts[1:]:
+            _c,_fw=("#94A3B8","400")
+            if "SOBRANTE" in _it: _c,_fw=("#22C55E","800")
+            elif "FALTANTE" in _it: _c,_fw=("#EF4444","800")
+            elif "CUADRADO" in _it: _c,_fw=("#F8FAFC","800")
+            elif "[AUD-" in _it: _fw="800"
+            _rh.append("<div style='color:"+_c+";font-weight:"+_fw+";font-size:12px;line-height:1.45;padding:1px 4px;'>"+_it+"</div>")
+        _rh_html = "<div style='max-height:170px;overflow-y:auto;background:#0F172A;border:1px solid #334155;border-radius:6px;padding:6px 8px;margin:4px 0;'>"+" ".join(_rh)+"</div>"
+        st.session_state["_sig_opts_cb"] = _sig_opts
+        st.session_state["_cache_opts_cb"] = (opts, _rh_html)
 
-    st.caption("TEÓRICOS / LOTE DE TRABAJO")
-    sel_combo = st.selectbox("Catálogo Teórico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
-    _rh=[]
-    for _it in opts[1:]:
-        _c,_fw=("#94A3B8","400")
-        if "SOBRANTE" in _it: _c,_fw=("#22C55E","800")
-        elif "FALTANTE" in _it: _c,_fw=("#EF4444","800")
-        elif "CUADRADO" in _it: _c,_fw=("#F8FAFC","800")
-        elif "[AUD-" in _it: _fw="800"
-        _rh.append("<div style='color:"+_c+";font-weight:"+_fw+";font-size:12px;line-height:1.45;padding:1px 4px;'>"+_it+"</div>")
-    st.markdown("<div style='max-height:170px;overflow-y:auto;background:#0F172A;border:1px solid #334155;border-radius:6px;padding:6px 8px;margin:4px 0;'>"+" ".join(_rh)+"</div>", unsafe_allow_html=True)
+    st.caption("TEORICOS / LOTE DE TRABAJO")
+    sel_combo = st.selectbox("Catalogo Teorico (Priorizado ABCXYZ):", opts, key=f"cb_{bod_norm}_{cap_v}")
+    st.markdown(_rh_html, unsafe_allow_html=True)
     st.markdown("<div style='font-size:12px;margin:4px 0 8px 0;'><span style='color:#6C757D;'>[PENDIENTE]</span> &nbsp;|&nbsp; <strong style='color:#1E7E34;'>[AUD-DIF SOBRANTE]</strong> &nbsp;|&nbsp; <strong style='color:#800020;'>[AUD-DIF FALTANTE]</strong> &nbsp;|&nbsp; <strong style='color:#F8FAFC;'>[AUD-OK CUADRADO]</strong></div>", unsafe_allow_html=True)
     pre_sku = norm_mayus_limpio(sel_combo.split(" [")[0].split(" | ")[0]) if sel_combo != "-- SELECCIONE O ESCANEE SKU --" else ""
     _cb_prev_k = f"_last_cb_{bod_norm}_{cap_v}"
@@ -3245,8 +3305,9 @@ with tab_op:
             st.session_state[_sku_inp_k] = pre_sku
 
     with st.expander("Tabla de Lote Auditado", expanded=False):
-        df_lote_tbl = construir_dataframe_abcxyz(skus_unicos, desc_map, mapa_abcxyz, ya_aud)
-        if "Estado_Conteo" in df_lote_tbl.columns: df_lote_tbl = df_lote_tbl[df_lote_tbl["Estado_Conteo"].astype(str).str.upper() != "CUADRADO (OK)"]
+        df_lote_tbl = construir_dataframe_abcxyz(skus_unicos, desc_map, mapa_abcxyz, ya_aud) if st.session_state.get("_exp_lote_abc_abierto") else None
+        if df_lote_tbl is not None and "Estado_Conteo" in df_lote_tbl.columns:
+            df_lote_tbl = df_lote_tbl[df_lote_tbl["Estado_Conteo"].astype(str).str.upper() != "CONTADO"]
         render_tabla_segura(
             df_lote_tbl,
             ["Orden", "COD_SKU", "ABCXYZ", "Estado_Conteo", "Saldo_Bod", "Proveedor", "DESCRIPCIÓN"],
@@ -3454,14 +3515,22 @@ with tab_op:
         dt_abc_sku = mapa_abcxyz.get(cod_sku, {})
         seg_sku_lbl = dt_abc_sku.get("ABCXYZ") or ("AX" if c_unit_vista * st_teo > 500 else "CZ")
         prov_cod = norm_mayus_limpio(flex_exacto("PROVEEDOR", "COD_PROV", "PROV"))
-        prev_comp = sum(
-            num_es(r.get("Q", 0), max_abs=1e12)
-            for r in regs_respaldo_all
-            if str(r.get("Periodo", "")).strip() == periodo_act
-            and norm_bod(r.get("Bodega", "")) == bod_norm
-            and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku
-            and es_computable_en_consolidado(r)
-        )
+        _idx_key = (len(regs_respaldo_all), str(regs_respaldo_all[-1].get("ID_Tx", "")) if regs_respaldo_all else "")
+        _prev_idx_cache = st.session_state.get("_prev_comp_idx")
+        if not isinstance(_prev_idx_cache, dict) or _prev_idx_cache.get("key") != _idx_key:
+            _acc = {}
+            for _r in regs_respaldo_all:
+                if not es_computable_en_consolidado(_r):
+                    continue
+                _k = (
+                    str(_r.get("Periodo", "")).strip(),
+                    norm_bod(_r.get("Bodega", "")),
+                    norm_mayus_limpio(_r.get("COD_SKU", "")),
+                )
+                _acc[_k] = _acc.get(_k, 0.0) + float(num_es(_r.get("Q", 0), max_abs=1e12))
+            _prev_idx_cache = {"key": _idx_key, "map": _acc}
+            st.session_state["_prev_comp_idx"] = _prev_idx_cache
+        prev_comp = round(_prev_idx_cache["map"].get((periodo_act, bod_norm, cod_sku), 0.0), 4)
         dif_actual_sin_q = round(float(prev_comp) - float(st_teo), 4)
         linea_1 = (
             f"<b>COD_SKU:</b> {html.escape(cod_sku)} &nbsp;<span class='abcxyz-badge'>{html.escape(seg_sku_lbl)}</span>&nbsp; "
@@ -3657,8 +3726,29 @@ with tab_op:
                 if marcar_etq:
                     agregar_etiqueta_cola(cod_sku, desc_r, bod_norm, ubic, usuario_lbl=usuario, copias=copias_etq)
                 consolidar_estado_sku_en_json(periodo_act, bod_norm, cod_sku, st_teo_r)
-                ok_g, est_g, tx_g = enviar_gs(nuevo, modo_dup="sobreescribir")
-                _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[:-1])
+                import threading as _th_gs
+                _gs_res = st.session_state.setdefault("_gs_last_async", {})
+                tx_g = str(nuevo.get("ID_Tx", "") or "")
+                ok_g, est_g = True, "encolado_async"
+                def _run_gs_bg(_reg_cp, _tx_cp):
+                    try:
+                        import json as _j_p, os as _os_p
+                        _p_q = _os_p.path.join(r"C:\Users\hp\TomaFisica_Oficial_GitHub", "pendientes_gs.json")
+                        _q = []
+                        if _os_p.path.exists(_p_q):
+                            try: _q = _j_p.load(open(_p_q, encoding="utf-8"))
+                            except Exception: _q = []
+                        if not any(isinstance(x, dict) and x.get("ID_Tx") == _tx_cp for x in _q):
+                            _q.append(dict(_reg_cp)); _j_p.dump(_q, open(_p_q, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                        _ok, _est, _tx = enviar_gs(_reg_cp, modo_dup="sobreescribir")
+                        if _ok:
+                            _q = [x for x in _q if not (isinstance(x, dict) and x.get("ID_Tx") == _tx_cp)]
+                            _j_p.dump(_q, open(_p_q, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                        _gs_res[_tx_cp] = (_ok, _est, _tx)
+                    except Exception as _ex:
+                        _gs_res[_tx_cp] = (False, f"err:{_ex}", _tx_cp)
+                _th_gs.Thread(target=_run_gs_bg, args=(dict(nuevo), tx_g), daemon=True).start()
+                _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[-300:] if str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm)
                 st.session_state["cap_v"] += 1
                 st.session_state["sku_pend_scan"] = ""
                 st.session_state["scan_confirmado_cant"] = False
@@ -3714,7 +3804,7 @@ if tab_dash is not None:
         if es_admin and not df_base_rep.empty:
             _base_idx = df_base_rep.reset_index(drop=True)
             _est_col = _base_idx["ESTADO"].astype(str).str.upper().str.strip() if "ESTADO" in _base_idx.columns else pd.Series("", index=_base_idx.index, dtype=str)
-            _no_cerrado = ~_est_col.isin({"CONTADO", "CONCILIADO", "CUADRADO (OK)"})
+            _no_cerrado = ~_est_col.isin({"CONTADO", "CONCILIADO", "CONTADO"})
             _dif_nz = _base_idx["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0) if "DIFERENCIA" in _base_idx.columns else pd.Series(True, index=_base_idx.index)
             _cuar_df = _base_idx.loc[_no_cerrado & _dif_nz].copy()
             st.caption(f"DBG rev | admin={es_admin} | base={len(_base_idx)} | cuar={len(_cuar_df)} | cols_ok={'ESTADO' in _base_idx.columns and 'DIFERENCIA' in _base_idx.columns}")
@@ -3789,7 +3879,7 @@ if tab_dash is not None:
         else:
             sob_cnt = int((df_sku_rep["Estado_Neto"] == "SOBRANTE").sum()) if not df_sku_rep.empty else 0
             fal_cnt = int((df_sku_rep["Estado_Neto"] == "FALTANTE").sum()) if not df_sku_rep.empty else 0
-            ok_cnt = int((df_sku_rep["Estado_Neto"] == "CUADRADO (OK)").sum()) if not df_sku_rep.empty else 0
+            ok_cnt = int((df_sku_rep["Estado_Neto"] == "CONTADO").sum()) if not df_sku_rep.empty else 0
             pend_r_cnt = int((df_rep["ESTADO"] == "PENDIENTE_REVERSO").sum())
             q_neta_sum = float(df_sku_rep["Q_Neta"].sum()) if not df_sku_rep.empty else 0.0
             val_neto_sum = float(df_sku_rep["Costo_Total_Neto"].sum()) if not df_sku_rep.empty else 0.0
@@ -3931,7 +4021,7 @@ if tab_exp is not None:
             if _col_aut:
                 _mask_aut = _df_m[_col_aut].astype(str).str.strip().str.upper().isin(['SI', 'SÍ', 'TRUE', '1', 'AUTORIZADO', 'APROBADO', 'OK'])
                 _df_m = _df_m[_mask_aut]
-            _mask_sq = _df_m['ESTADO'].astype(str).str.strip().str.upper().isin(['CUADRADO (OK)', 'CUADRADO', 'OK']) if 'ESTADO' in _df_m.columns else pd.Series(False, index=_df_m.index)
+            _mask_sq = _df_m['ESTADO'].astype(str).str.strip().str.upper().isin(['CONTADO', 'CUADRADO', 'OK']) if 'ESTADO' in _df_m.columns else pd.Series(False, index=_df_m.index)
             _df_sq = _df_m[_mask_sq].copy()
             if not _df_sq.empty and all(c in _df_sq.columns for c in ['Bodega', 'COD_SKU']):
                 _df_sq = _df_sq.drop_duplicates(subset=['Bodega', 'COD_SKU'], keep='last')
