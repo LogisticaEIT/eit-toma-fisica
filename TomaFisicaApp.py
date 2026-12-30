@@ -1035,6 +1035,9 @@ def _recalcular_lista_sku(lst, per_s, bod_s, sku_s, st_teo_k):
 
 
 def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pin_ingresado=""):
+    _usr_auth = str(admin_usr or st.session_state.get("usr_act", "") or "").strip().lower()
+    if _usr_auth not in _JEFATURA_EMAILS:
+        return False, "Solo Jefatura puede autorizar diferencias"
     per_s = str(periodo_k or "").strip()
     bod_s = norm_bod(bod_k)
     sku_s = norm_mayus_limpio(sku_k)
@@ -1768,8 +1771,11 @@ def render_tab_gerencia_aprobado(regs):
     c_pin = st.text_input("PIN Gerencia", type="password", key="ger_pin_tx")
     tx_id = st.text_input("ID_Tx a aprobar", value=tx_def, key="ger_tx_id")
     mot = st.text_input("Motivo", key="ger_mot_tx")
+    _usr_ses = str(st.session_state.get("usr_act", "") or "").strip().lower()
+    _mail_ger_in = str(c_mail or "").strip().lower()
+    _es_ger_valido = (_usr_ses in _GERENCIA_EMAILS) and (_mail_ger_in in _GERENCIA_EMAILS) and bool(st.session_state.get("puede_aprobar_ger", False))
     if st.button("Aprobar TX", key="btn_ger_aprob_tx"):
-        if not validar_credencial_gerencia(c_mail, c_pin):
+        if not _es_ger_valido or not validar_credencial_gerencia(c_mail, c_pin):
             st.error("Credencial de Gerencia inválida."); return
         tx = norm_mayus_limpio(tx_id)
         if not tx:
