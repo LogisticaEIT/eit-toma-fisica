@@ -2542,7 +2542,7 @@ def render_lector_codigos_barras(comp_key):
     components.html(html_code, height=430)
 
 
-def excel_bytes(df, nac_rows=None, muestreo=True):
+def excel_bytes(df, nac_rows=None, muestreo=True, dict_maestro=None, regs_respaldo=None):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "DetalleTomaFisica"
@@ -2595,7 +2595,7 @@ def excel_bytes(df, nac_rows=None, muestreo=True):
         cell.fill = fill
         cell.font = font
         cell.alignment = Alignment(horizontal="center", vertical="center")
-    for r_vals in construir_metricas_avance(df, nac_rows or [], muestreo=muestreo, dict_maestro=dict_maestro, regs_respaldo=regs_respaldo_all):
+    for r_vals in construir_metricas_avance(df, nac_rows or [], muestreo=muestreo, dict_maestro=dict_maestro, regs_respaldo=regs_respaldo):
         ws_av.append(r_vals)
     for r_i in range(2, ws_av.max_row + 1):
         ws_av.cell(row=r_i, column=2).number_format = "@"
