@@ -2595,7 +2595,7 @@ def excel_bytes(df, nac_rows=None, muestreo=True):
         cell.fill = fill
         cell.font = font
         cell.alignment = Alignment(horizontal="center", vertical="center")
-    for r_vals in construir_metricas_avance(df, nac_rows or [], muestreo=muestreo):
+    for r_vals in construir_metricas_avance(df, nac_rows or [], muestreo=muestreo, dict_maestro=dict_maestro, regs_respaldo=regs_respaldo_all):
         ws_av.append(r_vals)
     for r_i in range(2, ws_av.max_row + 1):
         ws_av.cell(row=r_i, column=2).number_format = "@"
@@ -3922,7 +3922,7 @@ if tab_dash is not None:
                 f"**Estados Netos por SKU:** &nbsp; **SOBRANTE:** `{sob_cnt}` &nbsp;|&nbsp; **FALTANTE:** `{fal_cnt}` "
                 f"&nbsp;|&nbsp; **CUADRADO (OK):** `{ok_cnt}` &nbsp;|&nbsp; **Tx PENDIENTE_REVERSO:** `{pend_r_cnt}`"
             )
-            df_bod_av = construir_resumen_bodega(df_rep, nac_rows, muestreo=muestreo_rep, bodega_filtro=f_bod)
+            df_bod_av = construir_resumen_bodega(df_rep, nac_rows, muestreo=muestreo_rep, bodega_filtro=f_bod, dict_maestro=dict_maestro, regs_respaldo=regs_respaldo_all)
             if not df_bod_av.empty:
                 _aut_b = df_rep[df_rep["Estado_Auditoria"].astype(str).str.strip().str.upper() == "AUTORIZADO"].groupby("Bodega")["COD_SKU"].nunique().to_dict() if "Estado_Auditoria" in df_rep.columns else {}
                 _dv = df_bod_av.assign(Autorizados=df_bod_av["Bodega"].map(lambda b: int(_aut_b.get(b, 0))))[["Bodega", "SKU_Teoricos", "SKU_Contados", "Avance_Pct", "Sobrantes", "Faltantes", "Autorizados", "Cuadrados"]]
