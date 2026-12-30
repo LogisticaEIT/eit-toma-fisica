@@ -1412,7 +1412,7 @@ def armar_payload_gs(reg, tx_id):
         fmt_txt(sku_n), q_v, f"{bod_n}-{sku_n}", mot_txt,
         linea_v, norm_mayus_limpio(reg.get("PROVEEDOR", "")), fmt_txt(reg.get("ALTERNO", "")),
         reg.get("DESCRIPCIÓN", ""), reg.get("UNIDAD", ""), dif_v, est_v,
-        cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)), tm_v, tx_id,
+        cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)), tm_v, "CONCILIADO",
     ]
 
 
