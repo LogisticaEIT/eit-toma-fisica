@@ -316,7 +316,6 @@ COLS_LOG_UI = ["Timestamp", "Usuario", "Error_UI", "Enviado_GS"]
 # === CANON_ESTADOS_V9_14_D ===
 MAPA_ESTADOS = {
     "CONTADO": "CONTADO",
-    "CONTADO": "CONCILIADO",
     "CUADRADO OK": "CONCILIADO",
     "OK": "CONCILIADO",
     "CONCILIADO": "CONCILIADO",
