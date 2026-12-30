@@ -287,6 +287,11 @@ CUSTODIO_BOD = {
     "san14mej@gmail.com": ["01"],
     "bodegagye2026@gmail.com": ["03", "3V"],
     "bodegauio.eit@gmail.com": ["05", "5V"],
+    "ingenieria1@ecuatorianaindustrial.com": ["05", "5V"],
+    "asesorcomercial6@ecuatorianaindustrial.com": ["05", "5V"],
+    "asesorcomercial4@ecuatorianaindustrial.com": ["05", "5V"],
+    "asesorcomercial3@ecuatorianaindustrial.com": ["05", "5V"],
+    "mensajeriauio1@ecuatorianaindustrial.com": ["05", "5V"],
 }
 
 COLS_REP = [
@@ -2789,7 +2794,17 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         _hl_d[usuario]={"ultimo_login":_ts,"bodega":st.session_state.get("bod_act",""),"rol":"ADMIN" if str(usuario).strip().lower()=="jlogistica.eit@gmail.com" else "CUSTODIO"}
         _hl_p.write_text(json.dumps(_hl_d,ensure_ascii=False,indent=2),encoding="utf-8")
     es_admin = usuario in {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"} or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
-    bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
+    _usr_k = (usuario or "").strip().lower()
+    _cust_bods = CUSTODIO_BOD.get(_usr_k) or CUSTODIO_BOD.get(usuario)
+    if es_admin:
+        bods_perm = BODEGAS_OFICIALES
+    elif _cust_bods:
+        bods_perm = _cust_bods
+    elif "@" in _usr_k:
+        bods_perm = ["05", "5V"]
+        st.warning("Correo no mapeado en CUSTODIO_BOD; se asigna 05/5V por seguridad.")
+    else:
+        bods_perm = ["05", "5V"]
 
     _modo_anclado = _leer_modo_cfg()
     if es_admin:
@@ -2800,8 +2815,12 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     else:
         tipo_proc = _modo_anclado
         st.caption(f"Modo de conteo anclado: `{tipo_proc}`")
-    if "bod_act" not in st.session_state or st.session_state["bod_act"] not in bods_perm:
-        st.session_state["bod_act"] = bods_perm[0]
+    _prev_usr = st.session_state.get("_usr_prev_bod", "")
+    _usr_changed = bool(_usr_k and _usr_k != _prev_usr)
+    st.session_state["_usr_prev_bod"] = _usr_k
+    _bod_def = "05" if "05" in bods_perm else bods_perm[0]
+    if _usr_changed or "bod_act" not in st.session_state or st.session_state["bod_act"] not in bods_perm:
+        st.session_state["bod_act"] = _bod_def
 
     bod_norm = norm_bod(st.radio("Bodega:", bods_perm, key="bod_act", on_change=limpiar_controles_bodega))
     ciudades = ["Quito"] if bod_norm in ["01", "05", "5V"] else (["Guayaquil"] if bod_norm in ["03", "3V"] else (["Cuenca"] if bod_norm == "04" else ["Quito", "Guayaquil", "Cuenca", "Otras"]))
