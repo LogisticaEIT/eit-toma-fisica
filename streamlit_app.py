@@ -2743,6 +2743,8 @@ def cargar_pivot(p, bytes_subidos=None):
 
 @st.cache_data(show_spinner=False)
 def cargar_nac(p, bytes_subidos=None):
+    if not p and not bytes_subidos:
+        return []
     try:
         if bytes_subidos:
             wb = openpyxl.load_workbook(io.BytesIO(bytes_subidos), data_only=True)
@@ -3036,7 +3038,7 @@ if "up_nac" in locals() and up_nac is not None:
 if "up_piv" in locals() and up_piv is not None:
     dm_up, nac_up_alt = _cargar_archivo_flexible(up_piv, es_nac=False)
 dm_loc = cargar_pivot(pivot_path, None)
-nac_loc = cargar_nac(nac_path, None)
+nac_loc = []
 
 _lineas_maestro_gs = cargar_sku_maestro_lineas(st.session_state.get("fuente_gs_url", ""))
 st.session_state["_mapa_linea_sku_maestro"] = _lineas_maestro_gs
