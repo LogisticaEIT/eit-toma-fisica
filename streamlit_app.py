@@ -42,7 +42,7 @@ page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
     layout="wide",
     initial_sidebar_state="expanded",
 )
-st.caption("Build: v9.14-W-CONCILIADO-469fa3f | Fuente: TomaFisicaApp.py")
+st.caption("Build: v9.15-W-CONCILIADO-bd3c281 | Fuente: TomaFisicaApp.py")
 
 
 st.markdown("""
