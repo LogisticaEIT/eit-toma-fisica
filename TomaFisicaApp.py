@@ -1026,7 +1026,7 @@ def _recalcular_lista_sku(lst, per_s, bod_s, sku_s, st_teo_k):
                     r["Estado_Auditoria"] = "AUTORIZADO"
                 else:
                     r["ESTADO"] = est_consol
-                    r["Estado_Auditoria"] = "POR AUTORIZAR (CUARENTENA)"
+                    r["Estado_Auditoria"] = "EN_REVISION"
                 r["DIFERENCIA"] = round(float(dif_consol), 4)
                 r["COSTO TOTAL"] = round(float(cu) * float(q_r), 2)
                 r["COSTO DIF"] = round(float(cu) * abs(float(dif_consol)) * float(signo), 2)
@@ -1264,7 +1264,7 @@ def preparar_df_contable(df_in, bloquear_pendientes=True):
     omitidos_pend = 0
     for _, row in df_in.iterrows():
         est = str(row.get("ESTADO") or "").strip()
-        if bloquear_pendientes and est in ("PENDIENTE_REVERSO", "REVERSO_RECHAZADO", "POR AUTORIZAR (CUARENTENA)"):
+        if bloquear_pendientes and est in ("PENDIENTE_REVERSO", "REVERSO_RECHAZADO", "EN_REVISION", "REVISAR_DIF", "POR AUTORIZAR (CUARENTENA)"):
             omitidos_pend += 1
             continue
         tx = norm_mayus_limpio(row.get("ID_Tx") or "")
@@ -1562,7 +1562,7 @@ ESTADOS_AUDITORIA_CANONICOS = (
     "APROBADO",
     "PENDIENTE_REVERSO",
     "REVERSADO",
-    "POR_AUTORIZAR_CUARENTENA",
+    "EN_REVISION",
 )
 def _es_estado_pendiente_auditoria(est, rev):
     e = norm_mayus_limpio(est or "")
