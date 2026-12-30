@@ -1453,7 +1453,6 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         if _ok and tx_env:
             conocidos.add(tx_env)
             marcar_enviado(tx_env)
-            leer_gs.clear()
         else:
             log_err(f"GS sin confirmacion HTTP {r.status_code}: {txt[:120]}", origen="GS_POST")
         _sc = getattr(r, "status_code", "?"); _tx = (getattr(r, "text", "") or "")[:140]; _est = ("sobreescrito" if modo_dup == "sobreescribir" else ("duplicado" if modo_dup == "duplicar" else "enviado")) if _ok else f"error_gs:HTTP{_sc}:{_tx}"; return _ok, _est, tx_env
