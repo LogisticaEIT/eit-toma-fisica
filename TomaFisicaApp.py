@@ -2125,7 +2125,7 @@ def contar_teoricos_bodega(nac_rows, bod, muestreo=True, dict_maestro=None, regs
     return len(skus)
 
 
-def construir_metricas_avance(df, nac_rows, muestreo=True):
+def construir_metricas_avance(df, nac_rows, muestreo=True, dict_maestro=None, regs_respaldo=None):
     if df.empty:
         return []
     filas = []
@@ -2136,7 +2136,7 @@ def construir_metricas_avance(df, nac_rows, muestreo=True):
     for (per_k, bod_k, cus_k), grp in df.groupby(["Periodo", "Bodega", "Correo_Usuario"]):
         grp_ok = grp[~grp["ESTADO"].isin(["PENDIENTE_REVERSO", "REVERSO_RECHAZADO"])]
         df_sku_u = consolidar_df_por_sku(grp_ok)
-        teo_skus = contar_teoricos_bodega(nac_rows, bod_k, muestreo=muestreo)
+        teo_skus = contar_teoricos_bodega(nac_rows, bod_k, muestreo=muestreo, dict_maestro=dict_maestro, regs_respaldo=regs_respaldo)
         cont_skus = int(df_sku_u["COD_SKU"].nunique()) if not df_sku_u.empty else 0
         pend_skus = max(teo_skus - cont_skus, 0) if teo_skus > 0 else 0
         pct_avance = round((cont_skus / teo_skus) * 100.0, 2) if teo_skus > 0 else 0.0
@@ -2152,14 +2152,14 @@ def construir_metricas_avance(df, nac_rows, muestreo=True):
     return filas
 
 
-def construir_resumen_bodega(df, nac_rows, muestreo=True, bodega_filtro="TODAS"):
+def construir_resumen_bodega(df, nac_rows, muestreo=True, bodega_filtro="TODAS", dict_maestro=None, regs_respaldo=None):
     bodegas_iter = [norm_bod(bodega_filtro)] if bodega_filtro != "TODAS" else BODEGAS_OFICIALES
     filas = []
     for bod_k in bodegas_iter:
         grp_all = df[df["Bodega"] == bod_k] if not df.empty else pd.DataFrame(columns=COLS_REP)
         grp = grp_all[~grp_all["ESTADO"].isin(["PENDIENTE_REVERSO", "REVERSO_RECHAZADO"])] if not grp_all.empty else grp_all
         df_sku_u = consolidar_df_por_sku(grp)
-        teo_skus = contar_teoricos_bodega(nac_rows, bod_k, muestreo=muestreo)
+        teo_skus = contar_teoricos_bodega(nac_rows, bod_k, muestreo=muestreo, dict_maestro=dict_maestro, regs_respaldo=regs_respaldo)
         cont_skus = int(df_sku_u["COD_SKU"].nunique()) if not df_sku_u.empty else 0
         pend_skus = max(teo_skus - cont_skus, 0) if teo_skus > 0 else 0
         pct_avance = round((cont_skus / teo_skus) * 100.0, 1) if teo_skus > 0 else 0.0
