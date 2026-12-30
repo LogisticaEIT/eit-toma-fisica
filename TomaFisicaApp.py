@@ -2940,12 +2940,14 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         _hl_d[usuario]={"ultimo_login":_ts,"bodega":st.session_state.get("bod_act",""),"rol":"ADMIN" if str(usuario).strip().lower()=="jlogistica.eit@gmail.com" else "CUSTODIO"}
         _hl_p.write_text(json.dumps(_hl_d,ensure_ascii=False,indent=2),encoding="utf-8")
     es_admin = usuario in _ADMIN_PANEL_EMAILS or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
-    _usr_norm = str(usuario or "").strip().lower()
+    usuario = str(usuario or "").strip().lower()
+    st.session_state["usr_act"] = usuario
+    es_admin = usuario in _ADMIN_PANEL_EMAILS or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
     _gs_cust = st.session_state.get("custodios_gs_map") or {}
     _cust_eff = _merge_custodios_gs(CUSTODIO_BOD, _gs_cust) if "_merge_custodios_gs" in globals() else CUSTODIO_BOD
-    bods_perm = BODEGAS_OFICIALES if es_admin else _cust_eff.get(_usr_norm, [])
+    bods_perm = BODEGAS_OFICIALES if es_admin else _cust_eff.get(usuario, [])
     if not bods_perm:
-        st.error(f"Correo no autorizado o incompleto ({_usr_norm or 'vac?o'}). No se habilita bodega 01.")
+        st.error(f"Correo no autorizado o incompleto ({usuario or 'vac?o'}). No se habilita bodega 01.")
         st.stop()
 
     _modo_anclado = _leer_modo_cfg()
