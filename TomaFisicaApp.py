@@ -4025,7 +4025,7 @@ if tab_exp is not None:
         else:
             st.download_button(
                 f"Descargar Excel Completo ({len(df_rep)} registros)",
-                data=excel_bytes(df_rep, nac_rows=nac_rows, muestreo=muestreo_rep),
+                data=excel_bytes(df_rep, nac_rows=nac_rows, muestreo=muestreo_rep, dict_maestro=dict_maestro, regs_respaldo=regs_respaldo_all),
                 file_name=f"TomaFisica_V7gPro_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True,
