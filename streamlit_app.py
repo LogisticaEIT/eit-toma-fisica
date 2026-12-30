@@ -1079,7 +1079,7 @@ def autorizar_diferencia_sku(periodo_k, bod_k, sku_k, st_teo_k, admin_usr="", pi
                             break
                 except Exception:
                     pass
-    _res_gs = [enviar_gs(rg, modo_dup="sobreescribir") for rg in act]
+    _res_gs = [enviar_gs(rg, modo_dup="omitir") for rg in act]
     ok_n = sum(1 for r in _res_gs if isinstance(r, (list, tuple)) and r and r[0])
     _errs = [f"{r[1]} (tx={r[2]})" if len(r) > 2 else str(r[1]) for r in _res_gs if not (isinstance(r, (list, tuple)) and r and r[0]) and len(r) > 1]
     _det = (" | " + " ; ".join(dict.fromkeys(_errs))) if _errs else ""
@@ -3770,13 +3770,13 @@ if tab_dash is not None:
             if r_col1.button("Aprobar Reverso", use_container_width=True, key="btn_aprobar_rev"):
                 ok_r, reg_mod = resolver_reverso_pendiente(sel_tx_rev, aprobar=True, admin_usr=usuario)
                 if ok_r and reg_mod is not None:
-                    enviar_gs(reg_mod, modo_dup="sobreescribir")
+                    enviar_gs(reg_mod, modo_dup="omitir")
                     st.session_state["ultimo_tx_resumen"] = f"<b>Reverso aprobado:</b> <code>{html.escape(sel_tx_rev)}</code> y consolidado aplicado."
                     st.rerun()
             if r_col2.button("Rechazar Reverso", use_container_width=True, key="btn_rechazar_rev"):
                 ok_r, reg_mod = resolver_reverso_pendiente(sel_tx_rev, aprobar=False, admin_usr=usuario)
                 if ok_r and reg_mod is not None:
-                    enviar_gs(reg_mod, modo_dup="sobreescribir")
+                    enviar_gs(reg_mod, modo_dup="omitir")
                     st.session_state["ultimo_tx_resumen"] = f"<b>Reverso rechazado:</b> <code>{html.escape(sel_tx_rev)}</code>; no altera el consolidado oficial."
                     st.rerun()
         st.divider()
