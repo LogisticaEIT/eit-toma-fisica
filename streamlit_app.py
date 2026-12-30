@@ -1,2 +1,3 @@
-import runpy
-runpy.run_path('TomaFisicaApp_V9_14_D.py', run_name='__main__')
+﻿import runpy, pathlib
+target = pathlib.Path(__file__).resolve().parent / "TomaFisicaApp.py"
+runpy.run_path(str(target), run_name="__main__")
