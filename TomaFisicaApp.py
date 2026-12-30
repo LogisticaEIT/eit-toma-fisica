@@ -2114,8 +2114,14 @@ def obtener_skus_teoricos_bodega(nac_rows, dict_maestro, bod, muestreo=True, reg
     return sorted(skus_set), desc_map
 
 
-def contar_teoricos_bodega(nac_rows, bod, muestreo=True):
-    skus, _ = obtener_skus_teoricos_bodega(nac_rows, {}, bod, muestreo=muestreo)
+def contar_teoricos_bodega(nac_rows, bod, muestreo=True, dict_maestro=None, regs_respaldo=None):
+    skus, _ = obtener_skus_teoricos_bodega(
+        nac_rows,
+        dict_maestro or {},
+        bod,
+        muestreo=muestreo,
+        regs_respaldo=regs_respaldo,
+    )
     return len(skus)
 
 
