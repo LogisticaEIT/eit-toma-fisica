@@ -342,6 +342,11 @@ CUSTODIO_BOD = {
     "san14mej@gmail.com": ["01"],
     "bodegagye2026@gmail.com": ["03", "3V"],
     "bodegauio.eit@gmail.com": ["05", "5V"],
+    "ingenieria1@ecuatorianaindustrial.com": ["05", "5V"],
+    "asesorcomercial6@ecuatorianaindustrial.com": ["05", "5V"],
+    "asesorcomercial4@ecuatorianaindustrial.com": ["05", "5V"],
+    "asesorcomercial3@ecuatorianaindustrial.com": ["05", "5V"],
+    "mensajeriauio1@ecuatorianaindustrial.com": ["05", "5V"],
 }
 # === MERGE_CUSTODIOS_GS_Y_BASE ===
 def _merge_custodios_gs(base_map, gs_rows=None):
