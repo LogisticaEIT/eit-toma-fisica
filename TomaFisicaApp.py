@@ -3037,7 +3037,7 @@ if "up_nac" in locals() and up_nac is not None:
     _, nac_up = _cargar_archivo_flexible(up_nac, es_nac=True)
 if "up_piv" in locals() and up_piv is not None:
     dm_up, nac_up_alt = _cargar_archivo_flexible(up_piv, es_nac=False)
-dm_loc = cargar_pivot(pivot_path, None)
+dm_loc = {}
 nac_loc = []
 
 _lineas_maestro_gs = cargar_sku_maestro_lineas(st.session_state.get("fuente_gs_url", ""))
