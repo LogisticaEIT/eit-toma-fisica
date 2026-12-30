@@ -45,6 +45,61 @@ page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
 
 st.markdown("""
 <style>
+/* IGNIS_SCROLLBAR_CLARO */
+::-webkit-scrollbar, *::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-track, *::-webkit-scrollbar-track { background: #1E293B; border-radius: 6px; }
+::-webkit-scrollbar-thumb, *::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 6px; border: 2px solid #1E293B; }
+::-webkit-scrollbar-thumb:hover, *::-webkit-scrollbar-thumb:hover { background: #F8FAFC; }
+
+/* === SCROLLBAR TURQUESA / CELESTE (ALTO CONTRASTE) === */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: #0d1b2a; }
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #fb923c, #ea580c);
+    border-radius: 8px;
+    border: 2px solid #0d1b2a;
+}
+::-webkit-scrollbar-thumb:hover { background: #fdba74; }
+* { scrollbar-width: thin; scrollbar-color: #fb923c #0d1b2a; }
+
+/* === FIX_HABANO_Y_SCROLL_NARANJA === */
+.chart-card {
+    background: #E6DCC8 !important;
+    border: 1px solid #B8A98A !important;
+    color: #1E293B !important;
+}
+.chart-card .chart-title {
+    color: #0F172A !important;
+}
+section[data-testid="stSidebar"] *::-webkit-scrollbar,
+div[data-testid="stAppViewContainer"] *::-webkit-scrollbar,
+section.main *::-webkit-scrollbar {
+    width: 11px !important;
+    height: 11px !important;
+}
+section[data-testid="stSidebar"] *::-webkit-scrollbar-track,
+div[data-testid="stAppViewContainer"] *::-webkit-scrollbar-track,
+section.main *::-webkit-scrollbar-track {
+    background: #0F172A !important;
+}
+section[data-testid="stSidebar"] *::-webkit-scrollbar-thumb,
+div[data-testid="stAppViewContainer"] *::-webkit-scrollbar-thumb,
+section.main *::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #FB923C, #EA580C) !important;
+    border-radius: 8px !important;
+    border: 2px solid #0F172A !important;
+}
+section[data-testid="stSidebar"],
+div[data-testid="stAppViewContainer"],
+section.main {
+    scrollbar-width: thin !important;
+    scrollbar-color: #FB923C #0F172A !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+st.markdown("""
+<style>
 /* Scrollbars visibles en panel izquierdo y derecho */
 section[data-testid="stSidebar"] ::-webkit-scrollbar,
 div[data-testid="stAppViewContainer"] ::-webkit-scrollbar {
@@ -288,6 +343,18 @@ CUSTODIO_BOD = {
     "bodegagye2026@gmail.com": ["03", "3V"],
     "bodegauio.eit@gmail.com": ["05", "5V"],
 }
+# === MERGE_CUSTODIOS_GS_Y_BASE ===
+def _merge_custodios_gs(base_map, gs_rows=None):
+    merged = {str(k).strip().lower(): list(v) for k, v in (base_map or {}).items()}
+    for row in (gs_rows or []):
+        mail = str(row.get("correo") or row.get("Correo") or "").strip().lower()
+        bod = str(row.get("bodega") or row.get("Bodega") or "").strip()
+        if mail and bod:
+            merged.setdefault(mail, [])
+            if bod not in merged[mail]:
+                merged[mail].append(bod)
+    return merged
+
 
 ROLES_PERFIL = {
     "alexpajaritoruiz@icloud.com": {"rol": "SUPER_USER", "imprimir": False, "editar_micro": False},
@@ -1437,6 +1504,9 @@ def armar_payload_gs(reg, tx_id):
         except Exception:
             pass
     est_v = norm_est(reg.get("ESTADO", ""))
+    _est_raw = norm_mayus_limpio(reg.get("ESTADO", "") or reg.get("Estado_Reverso", ""))
+    if _est_raw in {"RECHAZADO", "ANULADO"}:
+        est_v = _est_raw
     tm_raw = reg.get("TM-MICRO", "") or reg.get("Estado_Auditoria", "")
     tm_v = norm_mayus_limpio(tm_raw)
     if tm_v not in {"OK", "REVISAR_DIF", "AUTORIZADO", "APROBADO", "AUDITADO", "CONCILIADO"}:
@@ -2200,9 +2270,9 @@ def render_svg_barras_comparativas(df_plot, label_col, serie_a, serie_b, titulo,
 
     elems = [
         f'<rect x="12" y="8" width="16" height="16" rx="3" fill="{color_a}"/>',
-        f'<text x="34" y="21" font-size="15" font-weight="800" fill="#F1F5F9">{html.escape(leyenda_a)}</text>',
+        f'<text x="34" y="21" font-size="15" font-weight="800" fill="#1E293B">{html.escape(leyenda_a)}</text>',
         f'<rect x="270" y="8" width="16" height="16" rx="3" fill="{color_b}"/>',
-        f'<text x="292" y="21" font-size="15" font-weight="800" fill="#F1F5F9">{html.escape(leyenda_b)}</text>',
+        f'<text x="292" y="21" font-size="15" font-weight="800" fill="#1E293B">{html.escape(leyenda_b)}</text>',
     ]
     for i, r in enumerate(filas):
         y = top_pad + i * row_h
@@ -2213,12 +2283,12 @@ def render_svg_barras_comparativas(df_plot, label_col, serie_a, serie_b, titulo,
         wb = max(3, int((abs(vb) / max_v) * bar_max_w)) if vb != 0 else 0
         fa = fmt_moneda_ec(va, dec=2) if es_moneda else fmt_miles_comas(va, dec=0 if float(va).is_integer() else 2)
         fb = fmt_moneda_ec(vb, dec=2) if es_moneda else fmt_miles_comas(vb, dec=0 if float(vb).is_integer() else 2)
-        elems.append(f'<text x="10" y="{y + 24}" font-size="16" font-weight="800" fill="#F1F5F9">{lbl}</text>')
+        elems.append(f'<text x="10" y="{y + 24}" font-size="16" font-weight="800" fill="#1E293B">{lbl}</text>')
         elems.append(f'<rect x="{left_w}" y="{y + 4}" width="{wa}" height="17" rx="4" fill="{color_a}"/>')
         elems.append(f'<text x="{left_w + wa + 10}" y="{y + 18}" font-size="15" font-weight="800" fill="#065F46">{html.escape(fa)}</text>')
         elems.append(f'<rect x="{left_w}" y="{y + 25}" width="{wb}" height="17" rx="4" fill="{color_b}"/>')
         elems.append(f'<text x="{left_w + wb + 10}" y="{y + 39}" font-size="15" font-weight="800" fill="#1E3A8A">{html.escape(fb)}</text>')
-        elems.append(f'<line x1="10" y1="{y + 50}" x2="{svg_w - 10}" y2="{y + 50}" stroke="#E2E8F0" stroke-width="1"/>')
+        elems.append(f'<line x1="10" y1="{y + 50}" x2="{svg_w - 10}" y2="{y + 50}" stroke="#B8A98A" stroke-width="1"/>')
 
     svg_html = (
         f'<div class="chart-card notranslate" translate="no"><div class="chart-title">{html.escape(titulo)}</div>'
@@ -2829,9 +2899,24 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     _admins_blk = {"alexpajaritoruiz@icloud.com", "jlogistica.eit@gmail.com"}
     if _q_cust in _admins_blk:
         _q_cust = ""
-    if _q_cust and "@" in _q_cust and not st.session_state.get("usr_in"):
-        st.session_state["usr_in"] = _q_cust
-    _def_usr = st.session_state.get("usr_in") or (_q_cust if "@" in _q_cust else "")
+    _hl_init_p = pathlib.Path(__file__).resolve().parent / "huella_login_custodios.json"
+    _hl_last_usr = ""
+    if _hl_init_p.exists():
+        try:
+            _hl_init_d = json.loads(_hl_init_p.read_text(encoding="utf-8"))
+            _cand = [
+                (k.strip().lower(), str(v.get("ultimo_login", "")))
+                for k, v in (_hl_init_d.items() if isinstance(_hl_init_d, dict) else [])
+                if "@" in k and k.strip().lower() not in _admins_blk
+            ]
+            if _cand:
+                _hl_last_usr = max(_cand, key=lambda x: x[1])[0]
+        except Exception:
+            _hl_last_usr = ""
+    _seed_usr = _q_cust if "@" in _q_cust else _hl_last_usr
+    if _seed_usr and not st.session_state.get("usr_in"):
+        st.session_state["usr_in"] = _seed_usr
+    _def_usr = st.session_state.get("usr_in") or _seed_usr
     usuario = st.text_input("Correo Usuario / Custodio:", value=_def_usr, placeholder="tucorreo@dominio.com", key="usr_in").strip().lower()
     if usuario and "@" in usuario and usuario != "tucorreo@dominio.com":
         try:
@@ -2855,7 +2940,13 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         _hl_d[usuario]={"ultimo_login":_ts,"bodega":st.session_state.get("bod_act",""),"rol":"ADMIN" if str(usuario).strip().lower()=="jlogistica.eit@gmail.com" else "CUSTODIO"}
         _hl_p.write_text(json.dumps(_hl_d,ensure_ascii=False,indent=2),encoding="utf-8")
     es_admin = usuario in _ADMIN_PANEL_EMAILS or "ALEX" in usuario.upper() or "PAJARI" in usuario.upper()
-    bods_perm = BODEGAS_OFICIALES if es_admin else CUSTODIO_BOD.get(usuario, ["01"])
+    _usr_norm = str(usuario or "").strip().lower()
+    _gs_cust = st.session_state.get("custodios_gs_map") or {}
+    _cust_eff = _merge_custodios_gs(CUSTODIO_BOD, _gs_cust) if "_merge_custodios_gs" in globals() else CUSTODIO_BOD
+    bods_perm = BODEGAS_OFICIALES if es_admin else _cust_eff.get(_usr_norm, [])
+    if not bods_perm:
+        st.error(f"Correo no autorizado o incompleto ({_usr_norm or 'vac?o'}). No se habilita bodega 01.")
+        st.stop()
 
     _modo_anclado = _leer_modo_cfg()
     if es_admin:
@@ -2866,8 +2957,12 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
     else:
         tipo_proc = _modo_anclado
         st.caption(f"Modo de conteo anclado: `{tipo_proc}`")
-    if "bod_act" not in st.session_state or st.session_state["bod_act"] not in bods_perm:
-        st.session_state["bod_act"] = bods_perm[0]
+    _prev_usr = st.session_state.get("_usr_prev_bod", "")
+    _usr_changed = bool(usuario and usuario != _prev_usr)
+    st.session_state["_usr_prev_bod"] = usuario
+    _bod_def = "05" if "05" in bods_perm else bods_perm[0]
+    if _usr_changed or "bod_act" not in st.session_state or st.session_state["bod_act"] not in bods_perm:
+        st.session_state["bod_act"] = _bod_def
 
     bod_norm = norm_bod(st.radio("Bodega:", bods_perm, key="bod_act", on_change=limpiar_controles_bodega))
     ciudades = ["Quito"] if bod_norm in ["01", "05", "5V"] else (["Guayaquil"] if bod_norm in ["03", "3V"] else (["Cuenca"] if bod_norm == "04" else ["Quito", "Guayaquil", "Cuenca", "Otras"]))
@@ -3860,15 +3955,48 @@ if tab_dash is not None:
                             st.error(_msg_d)
                 if st.session_state.get("aviso_aut_cuar"):
                     st.markdown(f"<div style='background:#14532D;color:#FFFFFF;border:1px solid #4ADE80;padding:10px 14px;border-radius:6px;font-weight:600;'>{html.escape(str(st.session_state.get('aviso_aut_cuar','')))}</div>", unsafe_allow_html=True)
-                render_tabla_segura(_cuar_df.iloc[::-1], [col for col in ["Periodo", "Bodega", "COD_SKU", "DESCRIPCIÓN", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Estado_Auditoria", "COSTO DIF"] if col in _cuar_df.columns], max_filas=25)
+                with st.expander("Ver detalle de diferencias / cuarentena", expanded=False):
+                    render_tabla_segura(_cuar_df.iloc[::-1], [col for col in ["Periodo", "Bodega", "COD_SKU", "DESCRIPCIÓN", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Estado_Auditoria", "COSTO DIF"] if col in _cuar_df.columns], max_filas=25)
+        with st.expander("Rechazar transacción auditada (duplicación / mala digitación)", expanded=False):
+            tx_dup_id = st.text_input("ID_Tx a rechazar (0 impacto)", key="txt_tx_rechazar_dup").strip()
+            mot_dup = st.text_input("Motivo de auditoría", value="DUPLICACION_DIGITACION_AUDITADO", key="txt_mot_rechazar_dup").strip()
+            if st.button("Rechazar duplicación y enviar a GS", key="btn_rechazar_dup_tx"):
+                tx_norm = norm_mayus_limpio(tx_dup_id)
+                with open("lotes_conciliados.json", "r", encoding="utf-8") as _f:
+                    _lotes_act = json.load(_f)
+                _reg_mod = None
+                for _lote in _lotes_act:
+                    for _r in (_lote.get("registros") or []):
+                        if isinstance(_r, dict) and norm_mayus_limpio(_r.get("ID_Tx", "")) == tx_norm:
+                            _r["ESTADO"] = "ANULADO"
+                            _r["Estado_Reverso"] = "ANULADO"
+                            _r["Estado_Auditoria"] = "AUDITADO"
+                            _r["TM-MICRO"] = "AUDITADO"
+                            _r["DIFERENCIA"] = 0.0
+                            _r["COSTO TOTAL"] = 0.0
+                            _r["COSTO DIF"] = 0.0
+                            _mot_prev = str(_r.get("Motivo") or "").strip()
+                            _r["Motivo"] = f"{_mot_prev} | {mot_dup}".strip(" |")
+                            _reg_mod = _r
+                if _reg_mod is None:
+                    st.error(f"No se encontró {tx_norm} en lotes_conciliados.json.")
+                else:
+                    with open("lotes_conciliados.json", "w", encoding="utf-8") as _f:
+                        json.dump(_lotes_act, _f, ensure_ascii=False, indent=2)
+                    enviar_gs(_reg_mod, modo_dup="sobreescribir")
+                    st.success(f"{tx_norm} marcada RECHAZADO / AUDITADO con DIF y COSTO DIF en 0.0.")
+                    st.rerun()
+
+
         if pend_rev_df.empty:
             st.caption("No hay reversos pendientes de aprobación en este momento.")
         else:
-            render_tabla_segura(
+            with st.expander("Ver tabla de reversos pendientes", expanded=False):
+                render_tabla_segura(
                 pend_rev_df.iloc[::-1],
                 ["ID_Tx", "Timestamp", "Periodo", "Bodega", "COD_SKU", "Q", "QSA_Teorico", "COSTO UNITARIO", "Correo_Usuario", "Motivo"],
                 max_filas=20,
-            )
+                )
             lista_tx_pend = [norm_mayus_limpio(x) for x in pend_rev_df["ID_Tx"].tolist() if norm_mayus_limpio(x)]
             sel_tx_rev = st.selectbox("Seleccionar reverso pendiente:", lista_tx_pend, key="sel_tx_rev_admin")
             st.caption(f"PIN de autorización activo: **`{normalizar_pin_4d(st.session_state.get('pin_reverso_act', '7031'))}`**")
@@ -3886,8 +4014,6 @@ if tab_dash is not None:
                     st.session_state["ultimo_tx_resumen"] = f"<b>Reverso rechazado:</b> <code>{html.escape(sel_tx_rev)}</code>; no altera el consolidado oficial."
                     st.rerun()
         st.divider()
-
-
     with tab_dash:
         st.markdown("### Panorama General de Toma Física & Avance Nacional")
         st.caption(
