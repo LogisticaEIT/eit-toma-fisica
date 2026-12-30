@@ -2270,19 +2270,19 @@ def render_graficos_avance_operativo(df_bod_av):
         df_bod_av, "Bodega", "SKU_Contados", "SKU_Teoricos",
         "Totales de SKUs: Auditados vs. Teóricos por Bodega",
         "SKUs Contados", "SKUs Teóricos",
-        color_a="#16A34A", color_b="#1E3A8A", es_moneda=False,
+        color_a="#059669", color_b="#334155", es_moneda=False,
     )
     render_svg_barras_comparativas(
         df_bod_av, "Bodega", "Cantidad_Q", "QSA_Teorico_Tot",
         "Totales en Cantidades (Unidades): Q Contada vs. QSA Teórico",
         "Q Física Contada", "QSA Teórico Total",
-        color_a="#2563EB", color_b="#64748B", es_moneda=False,
+        color_a="#0284C7", color_b="#475569", es_moneda=False,
     )
     render_svg_barras_comparativas(
         df_bod_av, "Bodega", "Costo_Total_USD", "Costo_Dif_USD",
         "Totales en Valores (USD): Valor Contado vs. Impacto Diferencia",
         "Valor Total Contado", "Impacto Dif. Neto",
-        color_a="#0284C7", color_b="#F59E0B", es_moneda=True,
+        color_a="#0F766E", color_b="#D97706", es_moneda=True,
     )
 
 
@@ -2974,6 +2974,8 @@ if es_admin:
 
         if not incluir_gs_rep:
             df_base_rep = prep_df(datos_combinados(incluir_gs=False))
+        else:
+            df_base_rep = prep_df(datos_combinados(incluir_gs=True))
 
         periodos_disp = ["TODOS"] + sorted(set([periodo_act] + [p for p in df_base_rep["Periodo"].unique() if p]), reverse=True)
         if "flt_per" not in st.session_state or st.session_state["flt_per"] not in periodos_disp:
