@@ -289,6 +289,20 @@ CUSTODIO_BOD = {
     "bodegauio.eit@gmail.com": ["05", "5V"],
 }
 
+ROLES_PERFIL = {
+    "alexpajaritoruiz@icloud.com": {"rol": "SUPER_USER", "imprimir": False, "editar_micro": False},
+    "jlogistica.eit@gmail.com": {"rol": "JEFATURA", "imprimir": True, "editar_micro": True},
+    "mleiva@ecuatorianaindustrial.com": {"rol": "JEFATURA", "imprimir": True, "editar_micro": True},
+    "aruiz@ecuatorianaindustrial.com": {"rol": "JEFATURA", "imprimir": True, "editar_micro": True},
+    "lduran@ecuatorianaindustrial.com": {"rol": "GERENCIA", "imprimir": False, "editar_micro": False},
+    "dvenegas@ecuatorianaindustrial.com": {"rol": "GERENCIA", "imprimir": False, "editar_micro": False},
+}
+
+_JEFATURA_EMAILS = {k.lower() for k, v in ROLES_PERFIL.items() if v.get("rol") == "JEFATURA"}
+_GERENCIA_EMAILS = {k.lower() for k, v in ROLES_PERFIL.items() if v.get("rol") == "GERENCIA"}
+_SUPER_EMAILS = {k.lower() for k, v in ROLES_PERFIL.items() if v.get("rol") == "SUPER_USER"}
+_ADMIN_PANEL_EMAILS = _JEFATURA_EMAILS | _GERENCIA_EMAILS | _SUPER_EMAILS
+
 COLS_REP = [
     "Periodo", "ID_Tx", "Timestamp", "Correo_Usuario", "Ciudad", "Bodega",
     "Ubicacion", "COD_SKU", "ABCXYZ", "Q", "BOD/SKU", "Motivo", "Estado_Reverso",
