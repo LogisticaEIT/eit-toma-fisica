@@ -1386,7 +1386,7 @@ def preparar_df_contable(df_in, bloquear_pendientes=True):
     return pd.DataFrame(out_rows, columns=df_in.columns), omitidos_dup, omitidos_pend
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=7200, show_spinner=False)
 def leer_gs():
     out = []
     try:
@@ -2881,7 +2881,7 @@ def resolver_linea_inventario(val_actual, cod_sku, mapa_lineas=None):
     return limpio or "SIN MOV"
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=7200, show_spinner=False)
 def cargar_fuente_gs_externa(url_gs):
     u = str(url_gs or "").strip()
     if not u or "/export?format=csv" in u:
