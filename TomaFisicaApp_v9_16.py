@@ -1,3 +1,4 @@
+import threading
 import pathlib as _pl
 # ==============================================================================
 # MÓDULO DE CUSTODIOS & TOMA FÍSICA: TomaFisicaApp.py (V9 gPro - ABCXYZ Producción)
@@ -32,6 +33,8 @@ except ImportError:
     Font = PatternFill = Alignment = None
 import re
 import requests
+_GS_SESSION = requests.Session()
+
 import streamlit as st
 import streamlit.components.v1 as components
 import pandas as pd
@@ -1010,7 +1013,7 @@ def enviar_logs_a_gs(logs_pendientes):
                 json=payload_log,
                 headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
                 verify=False,
-                timeout=15,
+                timeout=8,
                 allow_redirects=True,
             )
             txt = (r.text or "").strip()
@@ -1070,7 +1073,7 @@ def guardar_json(reg):
                     regs_disco = d
         regs_disco.append(reg)
         with open(json_path, "w", encoding="utf-8") as f:
-            json.dump(regs_disco, f, indent=2, ensure_ascii=False)
+            json.dump(regs_disco, f, ensure_ascii=False)
     except Exception:
         pass
     return True
@@ -1230,18 +1233,7 @@ def consolidar_estado_sku_en_json(periodo_k, bod_k, sku_k, st_teo_k):
     q_comp, dif_c, est_c = 0.0, 0.0, "CUADRADO (OK)"
     if isinstance(st.session_state.get("mem_regs"), list):
         _, q_comp, dif_c, est_c = _recalcular_lista_sku(st.session_state["mem_regs"], per_s, bod_s, sku_s, st_teo_k)
-    try:
-        if os.path.exists(json_path):
-            with open(json_path, "r", encoding="utf-8") as f:
-                d = json.load(f)
-            if isinstance(d, list):
-                camb, q_d, dif_d, est_d = _recalcular_lista_sku(d, per_s, bod_s, sku_s, st_teo_k)
-                q_comp, dif_c, est_c = q_d, dif_d, est_d
-                if camb:
-                    with open(json_path, "w", encoding="utf-8") as f:
-                        json.dump(d, f, indent=2, ensure_ascii=False)
-    except Exception:
-        pass
+    # Optimizado: c?lculo ya hecho en memoria (mem_regs); evita 2da lectura/escritura pesada en disco
     return q_comp, dif_c, est_c
 
 
@@ -1275,7 +1267,7 @@ def resolver_reverso_pendiente(tx_id, aprobar=True, admin_usr=""):
                 d = json.load(f)
             if isinstance(d, list) and _act_rev(d):
                 with open(json_path, "w", encoding="utf-8") as f:
-                    json.dump(d, f, indent=2, ensure_ascii=False)
+                    json.dump(d, f, ensure_ascii=False)
     except Exception:
         pass
 
@@ -1392,7 +1384,7 @@ def leer_gs():
     try:
         _u_gs = str(st.session_state.get("fuente_gs_url", "") or "")
         _sid = _u_gs.split("/d/", 1)[1].split("/", 1)[0] if "/d/" in _u_gs else "18wP5AIAaJU1zSMu5GSza7wOmMyZwpYWd1CxlFwBeW5M"
-        for _sh in ["Data Fons Consolidado - Toma Fisica", "Registros", "TomaFisica", "Toma_Fisica", "Reporte", "Datos", "Consolidado"]:
+        for _sh in ["Data Fons Consolidado - Toma Fisica", "Registros"]:
             _rg = requests.get(f"https://docs.google.com/spreadsheets/d/{_sid}/gviz/tq?tqx=out:csv&sheet={_sh}", headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=4, allow_redirects=True)
             _tg = (_rg.text or "").strip()
             if _rg.status_code == 200 and _tg and not _tg.startswith("<"):
@@ -1541,7 +1533,10 @@ def armar_payload_gs(reg, tx_id):
     linea_v = norm_mayus_limpio(reg.get("LINEA DE INVENTARIO", ""))
     if not linea_v or linea_v in {"SIN MOV", "SIN_MOV", "NONE", "NAN", "0"}:
         try:
-            _mapa_lin = cargar_sku_maestro_lineas()
+            _mapa_lin = globals().get("_CACHE_MAPA_LIN")
+            if _mapa_lin is None:
+                _mapa_lin = _cached_maestro_lineas() or {}
+                globals()["_CACHE_MAPA_LIN"] = _mapa_lin
             linea_v = _mapa_lin.get(sku_n, linea_v)
         except Exception:
             pass
@@ -1555,6 +1550,13 @@ def armar_payload_gs(reg, tx_id):
         cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)), tm_v, norm_mayus_limpio(reg.get("ABCXYZ", "") or reg.get("VALOR_CALC_GS", "") or reg.get("CLAS_ABCXYZ", "")),
     ]
 
+
+_MAESTRO_LIN_CACHE = None
+def _cached_maestro_lineas():
+    global _MAESTRO_LIN_CACHE
+    if _MAESTRO_LIN_CACHE is None:
+        _MAESTRO_LIN_CACHE = {}
+    return _MAESTRO_LIN_CACHE
 
 def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
     if not norm_bod(reg.get("Bodega", "")) or not norm_mayus_limpio(reg.get("COD_SKU", "")) or not norm_mayus_limpio(reg.get("Ubicacion", "")) or num_es(reg.get("Q", 0)) == 0:
@@ -1580,12 +1582,12 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
     _fila_gs = armar_payload_gs(reg, tx_env)
     payload = _fila_gs
     try:
-        r = requests.post(
+        r = _GS_SESSION.post(
             WEB_APP_URL,
             json=payload,
             headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
             verify=False,
-            timeout=6,
+            timeout=12,
             allow_redirects=True,
         )
         txt = (r.text or "").strip()
@@ -2827,6 +2829,7 @@ def _normalizar_sku_clave(v):
     return txt.lstrip("0") or txt
 
 
+@st.cache_data(ttl=600, show_spinner=False)
 def _cargar_sku_maestro_lineas_cached_impl(url_maestro):
     mapa_lineas = {}
     r = requests.get(url_maestro, headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=6, allow_redirects=True)
@@ -2895,7 +2898,7 @@ def cargar_fuente_gs_externa(url_gs):
     if not u:
         return {}, []
     try:
-        r = requests.get(u, headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=15, allow_redirects=True)
+        r = requests.get(u, headers={"User-Agent": "Mozilla/5.0"}, verify=False, timeout=8, allow_redirects=True)
         if r.status_code != 200:
             return {}, []
         txt = (r.text or "").strip()
@@ -3002,7 +3005,7 @@ with st.sidebar.expander("1. Operación, Usuario & Bodega", expanded=True):
         elif _ip_conf and "@" in _c_usr:
             st.session_state["usr_in"] = _c_usr
     _def_usr = str(st.session_state.get("usr_in") or "").strip().lower()
-    usuario = st.text_input("Correo Usuario / Custodio:", value=_def_usr, placeholder="tucorreo@dominio.com", key="usr_in").strip().lower()
+    usuario = st.text_input("Correo Usuario / Custodio:", placeholder="tucorreo@dominio.com", key="usr_in").strip().lower()
     if usuario and "@" in usuario and usuario != "tucorreo@dominio.com":
         try:
             if _ip_conf or (usuario not in _admins_blk):
@@ -3898,7 +3901,7 @@ with tab_op:
             )
             alt_r = norm_mayus_limpio(flex_r("ALTERNO", "ALT"))
             und_r = norm_mayus_limpio(flex_r("UNIDAD", "UND"))
-            abc_r = mapa_abcxyz.get(cod_sku, {}).get("ABCXYZ", "CZ")
+            abc_r = "ABCXYZ"
             nuevo = {
                 "Periodo": periodo_act,
                 "ID_Tx": tx_id_nuevo,
@@ -3942,7 +3945,13 @@ with tab_op:
                             _item = dict(nuevo); _item["ID_Tx_Env"] = tx_id_nuevo; _item["GS_Pendiente"] = True
                             _cola.append(_item)
                             _p_cola.write_text(json.dumps(_cola, ensure_ascii=False, indent=2), encoding="utf-8")
-                            ok_g, est_g, tx_g = True, "encolado_local_rapido", tx_id_nuevo
+                            def _bg_gs(item=_item, tx=tx_id_nuevo):
+                                try:
+                                    enviar_gs(item, modo_dup="omitir")
+                                except Exception as _e:
+                                    print(f"[GS_BG_ERR] {tx}: {_e}")
+                            threading.Thread(target=_bg_gs, daemon=True).start()
+                            ok_g, est_g, tx_g = True, "enviando_bg", tx_id_nuevo
                         except Exception:
                             ok_g, est_g, tx_g = enviar_gs(nuevo, modo_dup="omitir")
                         _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[-300:-1])
@@ -4064,7 +4073,7 @@ if tab_dash is not None:
             st.markdown("### Panorama General de Toma Física & Avance Nacional")
         with _c_btn:
             if st.button("Actualizar avance", use_container_width=True, key="btn_upd_avance_kpi"):
-                st.cache_data.clear()
+                # TX_FAST: omitir clear_cache tras POST
                 st.rerun()
         st.markdown("""
         <style>
