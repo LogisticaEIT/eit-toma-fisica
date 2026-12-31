@@ -3946,7 +3946,7 @@ if tab_dash is not None:
             st.markdown("#### Reversos pendientes (Q < 0)")
             render_tabla_segura(pend_rev_df.iloc[::-1], [c for c in ["Timestamp", "Bodega", "COD_SKU", "Q", "DIFERENCIA", "ESTADO", "Estado_Reverso", "ID_Tx"] if c in pend_rev_df.columns], max_filas=25)
         if es_admin and not df_base_rep.empty and "Estado_Auditoria" in df_base_rep.columns:
-            _cuar_df = df_base_rep[(df_base_rep["Estado_Auditoria"].astype(str).str.upper().str.strip().isin({"EN_REVISION", "PENDIENTE_AUTORIZACION", "POR_AUTORIZAR", "POR AUTORIZAR (CUARENTENA)", "PENDIENTE_REVERSO", ""})) & (df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0))]
+            _cuar_df = df_base_rep[(df_base_rep.apply(lambda r: _es_estado_pendiente_auditoria(r.get("ESTADO", ""), r.get("Estado_Reverso", "")) or str(r.get("Estado_Auditoria", "")).strip().upper() in {"EN_REVISION", "PENDIENTE_AUTORIZACION", "POR_AUTORIZAR", "POR AUTORIZAR (CUARENTENA)", "PENDIENTE_REVERSO", ""}, axis=1)) & (df_base_rep["DIFERENCIA"].apply(lambda x: num_es(x, max_abs=1e12) != 0))]
             if not _cuar_df.empty:
                 st.markdown("#### Autorizacion de Diferencias (Sobrantes y Faltantes)")
                 _opts_cuar = list(dict.fromkeys([f"{str(r.get('Periodo','')).strip()} | {norm_bod(r.get('Bodega',''))} | {norm_mayus_limpio(r.get('COD_SKU',''))} | Teo:{num_es(r.get('QSA_Teorico',0))} | Dif:{num_es(r.get('DIFERENCIA',0))} | TX:{str(r.get('ID_Tx','')).strip()}" for _, r in _cuar_df.iterrows()]))
