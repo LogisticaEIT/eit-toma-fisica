@@ -3945,7 +3945,7 @@ with tab_op:
                             ok_g, est_g, tx_g = True, "encolado_local_rapido", tx_id_nuevo
                         except Exception:
                             ok_g, est_g, tx_g = enviar_gs(nuevo, modo_dup="omitir")
-                        _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[:-1])
+                        _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[-300:-1])
                         st.session_state["cap_v"] += 1
                         st.session_state["sku_pend_scan"] = ""
                         st.session_state["scan_confirmado_cant"] = False
