@@ -1673,6 +1673,20 @@ def marcar_lote_conciliado(registros, clave_fn=None):
     return out
 
 
+def _resolver_ruta_lotes_json(ruta_log='lotes_conciliados.json'):
+    import os as _os_lj, tempfile as _tmp_lj
+    p_orig = str(ruta_log or 'lotes_conciliados.json')
+    try:
+        d = _os_lj.path.dirname(_os_lj.path.abspath(p_orig)) or '.'
+        _os_lj.makedirs(d, exist_ok=True)
+        probe = _os_lj.path.join(d, '.write_probe_lotes.tmp')
+        with open(probe, 'a', encoding='utf-8'):
+            pass
+        _os_lj.remove(probe)
+        return p_orig
+    except Exception:
+        base = _os_lj.path.basename(p_orig) or 'lotes_conciliados.json'
+        return _os_lj.path.join(_tmp_lj.gettempdir(), f'tomafisica_{base}')
 def registrar_lote_conciliado_persistente(registros, ruta_log='lotes_conciliados.json'):
     """Marca CONCILIADO de forma idempotente y persiste claves emitidas."""
     p_log = _pl.Path(ruta_log)
@@ -1760,7 +1774,7 @@ def confirmar_lote_contabilizado(lote_id, tx_contab, usuario='', ruta_log='lotes
 
 def _render_cierre_tx_contab_ui():
     import json as _json_c, pathlib as _path_c
-    _p_c = _path_c.Path('lotes_conciliados.json')
+    _p_c = _path_c.Path(_resolver_ruta_lotes_json('lotes_conciliados.json'))
     if not _p_c.exists(): return
     try:
         _hist_c = _json_c.loads(_p_c.read_text(encoding='utf-8'))
