@@ -42,7 +42,7 @@ page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
     layout="wide",
     initial_sidebar_state="expanded",
 )
-st.caption("Build: v9.15 30-DIC-2026 | Fuente: TomaFisicaApp.py")
+st.caption(_telemetria_version_auto(__file__)) if "_telemetria_version_auto" in globals() else st.caption(f"Archivo: {__file__}")
 
 
 st.markdown("""
@@ -1673,6 +1673,22 @@ def marcar_lote_conciliado(registros, clave_fn=None):
     return out
 
 
+def _telemetria_version_auto(path_script=None):
+    import os as _os_t, subprocess as _sp_t
+    from datetime import datetime as _dt_t, timezone as _tz_t, timedelta as _td_t
+    p = path_script or __file__
+    try:
+        mt = _os_t.path.getmtime(p)
+        tz_ec = _tz_t(_td_t(hours=-5))
+        dt_ec = _dt_t.fromtimestamp(mt, tz=tz_ec).strftime("%Y-%m-%d %H:%M:%S EC")
+    except Exception:
+        dt_ec = "N/D"
+    sha = "sin-git"
+    try:
+        sha = _sp_t.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=_os_t.path.dirname(_os_t.path.abspath(p)) or ".", stderr=_sp_t.DEVNULL).decode("utf-8").strip()
+    except Exception:
+        pass
+    return f"Archivo: {_os_t.path.basename(p)} | Modificado: {dt_ec} | Commit: {sha}"
 def _resolver_ruta_lotes_json(ruta_log='lotes_conciliados.json'):
     import os as _os_lj, tempfile as _tmp_lj
     p_orig = str(ruta_log or 'lotes_conciliados.json')
@@ -3228,7 +3244,7 @@ cap_v = st.session_state["cap_v"]
 # ==============================================================================
 st.markdown('<div class="main-title notranslate" translate="no">Toma Física & Muestreo ABCXYZ V9 gPro</div>', unsafe_allow_html=True)
 st.caption(
-    f"Script: `{RUTA_SCRIPT}` | Modificado: `{f_script}` | GS Sync: `{st.session_state.get('ultima_sync_gs', 'pendiente')}` | "
+    f"{_telemetria_version_auto(RUTA_SCRIPT)} | GS Sync: `{st.session_state.get('ultima_sync_gs', 'pendiente')}` | "
     f"Respaldo GS/Hist: `{len(regs_respaldo_all)}` tx (`{len(ficha_sku_hist)}` SKUs) | "
     f"Lote Diario: `#{st.session_state['lote_dia_idx']}` (`{st.session_state['tamano_lote_dia']}` SKUs) | "
     f"Periodo: `{'HABILITADO' if st.session_state['per_abierto'] else 'INHABILITADO'}`"
