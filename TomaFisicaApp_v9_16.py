@@ -3182,7 +3182,7 @@ if es_admin:
                     st.session_state['ultimo_lote_sha256'] = _sha_lote
                 _xls = excel_bytes(_df_c, nac_rows=[], muestreo=muestreo_rep)
                 for _, _r in _df_c.iterrows():
-                    if not _df_c.empty: marcar_huella_reportada(_r.get('ID_Tx'), _r.get('DIFERENCIA'), _r.get('ESTADO'))
+                    if "_df_c" in locals() and _df_c is not None and not _df_c.empty: marcar_huella_reportada(_r.get('ID_Tx'), _r.get('DIFERENCIA'), _r.get('ESTADO'))
                 st.download_button(f'Exportar Excel ({len(df_rep)})', data=_xls, file_name=f'reporte_toma_fisica_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx', mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', use_container_width=True, key='btn_dl_side')
             except Exception as _exc_xls: st.warning(f'Exportacion Excel pausada por contingencia: {_exc_xls}')
 else: up_nac = None; up_piv = None
@@ -3297,7 +3297,7 @@ if es_admin and tab_ger is not None:
 if not es_admin and tab_rev_cus is not None:
     with tab_rev_cus:
         st.subheader("Revisión de Conteos Ingresados y Cuadre con Saldo Teórico")
-        if not _df_c.empty:
+        if "_df_c" in locals() and _df_c is not None and not _df_c.empty:
             _bod_c = f_bod if "f_bod" in locals() else ""
             if "_df_c" in locals() and _df_c is not None and not _df_c.empty:
                 _mask_anu = pd.Series(False, index=_df_c.index)
@@ -3323,7 +3323,7 @@ if not es_admin and tab_rev_cus is not None:
                 _m4.metric("Avance Físico", f"{fmt_miles_comas(_pct_c, 1)}%")
                 render_tabla_segura(_dv_c, list(_dv_c.columns), max_filas=20)
         _df_c = df_rep.copy() if not df_rep.empty else pd.DataFrame()
-        if not _df_c.empty:
+        if "_df_c" in locals() and _df_c is not None and not _df_c.empty:
             if "Bodega" in _df_c.columns:
                 _df_c = _df_c[_df_c["Bodega"].apply(norm_bod) == bod_norm]
             _cols_show = [c for c in ["Periodo", "ID_Tx", "ID_TxATI", "Bodega", "Ubicacion", "COD_SKU", "DESCRIPCIÓN", "Q", "QSA_Teorico", "DIFERENCIA", "ESTADO", "Correo_Usuario"] if c in _df_c.columns]
