@@ -3103,7 +3103,7 @@ if es_admin:
 
 incluir_gs_rep = True
 origen_label = "Local + GS"
-_regs_comb_all_rerun = datos_combinados(incluir_gs=False)
+_regs_comb_all_rerun = [] if st.session_state.get("tx_en_proceso") else datos_combinados(incluir_gs=False)
 df_base_rep = prep_df(_regs_comb_all_rerun)
 if not es_admin and not df_base_rep.empty:
     _bods_set = {norm_bod(b) for b in (bods_perm or []) if norm_bod(b)}
