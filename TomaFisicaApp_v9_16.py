@@ -43,7 +43,7 @@ page_title="Toma Física & Muestreo ABCXYZ V9 gPro",
     layout="wide",
     initial_sidebar_state="expanded",
 )
-st.caption(_telemetria_version_auto(__file__)) if "_telemetria_version_auto" in globals() else st.caption(f"Archivo: {__file__}")
+_ = st.caption(f"Archivo: {__file__}")
 
 
 st.markdown("""
