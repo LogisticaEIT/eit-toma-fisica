@@ -1614,6 +1614,13 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         except Exception:
             pass
         return False, "encolado_gs", tx_env
+    finally:
+        try:
+            _ph = st.session_state.get("_ph_tx_estado")
+            if _ph is not None:
+                _ph.empty()
+        except Exception:
+            pass
 
 
 def _clave_dedup(r):
@@ -3927,7 +3934,17 @@ with tab_op:
                         if marcar_etq:
                             agregar_etiqueta_cola(cod_sku, desc_r, bod_norm, ubic, usuario_lbl=usuario, copias=copias_etq)
                         consolidar_estado_sku_en_json(periodo_act, bod_norm, cod_sku, st_teo_r)
-                        ok_g, est_g, tx_g = enviar_gs(nuevo, modo_dup="omitir")
+                        # Guardado local ya hecho; encolar para sync rápido sin bloquear al operario
+                        try:
+                            _p_cola = _pl.Path(__file__).resolve().parent / "pendientes_gs.json"
+                            _cola = json.loads(_p_cola.read_text(encoding="utf-8")) if _p_cola.exists() else []
+                            if not isinstance(_cola, list): _cola = []
+                            _item = dict(nuevo); _item["ID_Tx_Env"] = tx_id_nuevo; _item["GS_Pendiente"] = True
+                            _cola.append(_item)
+                            _p_cola.write_text(json.dumps(_cola, ensure_ascii=False, indent=2), encoding="utf-8")
+                            ok_g, est_g, tx_g = True, "encolado_local_rapido", tx_id_nuevo
+                        except Exception:
+                            ok_g, est_g, tx_g = enviar_gs(nuevo, modo_dup="omitir")
                         _dup_prev = any(str(r.get("Periodo", "")).strip() == periodo_act and norm_bod(r.get("Bodega", "")) == bod_norm and norm_mayus_limpio(r.get("COD_SKU", "")) == cod_sku and norm_mayus_limpio(r.get("Ubicacion", "")) == ubic and float(num_es(r.get("Q", 0), max_abs=1e12)) == float(q_reg) for r in regs_respaldo_all[:-1])
                         st.session_state["cap_v"] += 1
                         st.session_state["sku_pend_scan"] = ""
