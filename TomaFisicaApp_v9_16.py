@@ -1537,7 +1537,8 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             st.session_state["_ph_tx_estado"] = _ph_tx
         _ph_tx.info(f"Espera, procesando transacción {tx_env or tx}...")
     except Exception:
-        pass    _fila_gs = armar_payload_gs(reg, tx_env)
+        pass
+    _fila_gs = armar_payload_gs(reg, tx_env)
     payload = _fila_gs
     try:
         r = requests.post(
