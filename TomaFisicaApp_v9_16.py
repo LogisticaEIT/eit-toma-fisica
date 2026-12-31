@@ -1513,7 +1513,7 @@ def armar_payload_gs(reg, tx_id):
         fmt_txt(sku_n), q_v, f"{bod_n}-{sku_n}", mot_txt,
         linea_v, norm_mayus_limpio(reg.get("PROVEEDOR", "")), fmt_txt(reg.get("ALTERNO", "")),
         reg.get("DESCRIPCIÓN", ""), reg.get("UNIDAD", ""), dif_v, est_v,
-        cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)), tm_v, tx_id,
+        cu, ct_v, cd_v, num_es(reg.get("QSA_Teorico", 0)), tm_v, norm_mayus_limpio(reg.get("ABCXYZ", "") or reg.get("VALOR_CALC_GS", "") or reg.get("CLAS_ABCXYZ", "")),
     ]
 
 
@@ -3057,7 +3057,7 @@ if es_admin:
 
 incluir_gs_rep = True
 origen_label = "Local + GS"
-_regs_comb_all_rerun = datos_combinados(incluir_gs=False)
+_regs_comb_all_rerun = datos_combinados(incluir_gs=False); _regs_comb_all_rerun = _regs_comb_all_rerun if len(_regs_comb_all_rerun) > 1 else datos_combinados(incluir_gs=True)
 df_base_rep = prep_df(_regs_comb_all_rerun)
 if not es_admin and not df_base_rep.empty:
     _bods_set = {norm_bod(b) for b in (bods_perm or []) if norm_bod(b)}
