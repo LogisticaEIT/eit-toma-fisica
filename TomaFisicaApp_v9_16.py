@@ -3901,7 +3901,7 @@ with tab_op:
             )
             alt_r = norm_mayus_limpio(flex_r("ALTERNO", "ALT"))
             und_r = norm_mayus_limpio(flex_r("UNIDAD", "UND"))
-            abc_r = "ABCXYZ"
+            abc_r = mapa_abcxyz.get(cod_sku, {}).get("ABCXYZ", "CZ")
             nuevo = {
                 "Periodo": periodo_act,
                 "ID_Tx": tx_id_nuevo,
