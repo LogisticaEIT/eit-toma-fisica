@@ -30,6 +30,7 @@ try:
     from openpyxl.styles import Font, PatternFill, Alignment
 except ImportError:
     Font = PatternFill = Alignment = None
+import re
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
