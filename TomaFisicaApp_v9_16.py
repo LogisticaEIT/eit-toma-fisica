@@ -48,6 +48,44 @@ st.caption(_telemetria_version_auto(__file__)) if "_telemetria_version_auto" in 
 
 st.markdown("""
 <style>
+div[data-testid="stToast"] {
+  position: fixed !important;
+  top: 36% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  min-width: 340px !important;
+  max-width: 90vw !important;
+  padding: 20px 26px !important;
+  font-size: 1.25rem !important;
+  font-weight: 800 !important;
+  z-index: 999999 !important;
+  border: 2px solid #34d399 !important;
+}
+.tx-wait-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999998;
+}
+.tx-wait-box {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 3px solid #38bdf8;
+  border-radius: 16px;
+  padding: 28px 34px;
+  font-size: 1.45rem;
+  font-weight: 900;
+  text-align: center;
+  max-width: 90vw;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+}
+</style>
+""", unsafe_allow_html=True)
+st.markdown("""
+<style>
 /* Scrollbars visibles en panel izquierdo y derecho */
 section[data-testid="stSidebar"] ::-webkit-scrollbar,
 div[data-testid="stAppViewContainer"] ::-webkit-scrollbar {
@@ -1536,7 +1574,7 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
         if _ph_tx is None:
             _ph_tx = st.empty()
             st.session_state["_ph_tx_estado"] = _ph_tx
-        _ph_tx.info(f"Espera, procesando transacción {tx_env or tx}...")
+        _ph_tx.markdown(f"<div class='tx-wait-modal'><div class='tx-wait-box'>REGISTRANDO TX...<br><span style='font-size:1.05rem;font-weight:600;color:#7dd3fc;'>{html.escape(str(tx_env or tx))}</span></div></div>", unsafe_allow_html=True)
     except Exception:
         pass
     _fila_gs = armar_payload_gs(reg, tx_env)
@@ -3058,7 +3096,7 @@ if es_admin:
 
 incluir_gs_rep = True
 origen_label = "Local + GS"
-_regs_comb_all_rerun = datos_combinados(incluir_gs=False); _regs_comb_all_rerun = _regs_comb_all_rerun if len(_regs_comb_all_rerun) > 1 else datos_combinados(incluir_gs=True)
+_regs_comb_all_rerun = datos_combinados(incluir_gs=False)
 df_base_rep = prep_df(_regs_comb_all_rerun)
 if not es_admin and not df_base_rep.empty:
     _bods_set = {norm_bod(b) for b in (bods_perm or []) if norm_bod(b)}
