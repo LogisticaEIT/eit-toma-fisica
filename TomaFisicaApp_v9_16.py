@@ -871,6 +871,81 @@ def log_err(msg, origen="APP"):
     registrar_log(msg, origen=origen)
 
 
+def _log_preventivo_tx(evento, tx_id="", bodega="", custodio="", lat_ms=None, detalle="", max_muestra=10):
+    try:
+        usr_k = str(custodio or st.session_state.get("usr_act", "anon")).strip().lower()
+        cnt_map = st.session_state.setdefault("_prev_log_cnt", {})
+        actual = int(cnt_map.get(usr_k, 0))
+        es_alerta = str(evento).upper().startswith("ALERTA") or (lat_ms is not None and float(lat_ms) >= 3500)
+        if (not es_alerta) and actual >= int(max_muestra):
+            return False
+        cnt_map[usr_k] = actual + 1
+        entry = {
+            "ts": ahora_ec().strftime("%Y-%m-%d %H:%M:%S"),
+            "evento": str(evento),
+            "usuario": usr_k,
+            "bodega": str(bodega or st.session_state.get("bod_act", "")),
+            "tx_id": str(tx_id or ""),
+            "lat_ms": int(lat_ms) if lat_ms is not None else -1,
+            "detalle": str(detalle or "")[:240],
+        }
+        logs = st.session_state.setdefault("logs_preventivos", [])
+        logs.append(entry)
+        if es_alerta:
+            st.toast(f"GS preventiva: {evento} ({lat_ms or 0} ms) - {detalle[:90]}", icon="⚠️")
+        return True
+    except Exception:
+        return False
+def _check_inactividad_custodio(usuario, bodega="", umb_min=15):
+    try:
+        usr_k = str(usuario or st.session_state.get("usr_act", "")).strip().lower()
+        if not usr_k:
+            return False
+        now_dt = ahora_ec()
+        last_tx_map = st.session_state.setdefault("_last_tx_ts", {})
+        alert_sent = st.session_state.setdefault("_inact_alert_sent", {})
+        prev_ts = last_tx_map.get(usr_k)
+        if not prev_ts:
+            last_tx_map[usr_k] = now_dt.isoformat()
+            return False
+        prev_dt = datetime.fromisoformat(str(prev_ts))
+        mins = (now_dt - prev_dt).total_seconds() / 60.0
+        if mins >= float(umb_min) and not alert_sent.get(usr_k, False):
+            alert_sent[usr_k] = True
+            return _log_preventivo_tx(
+                "ALERTA_INACTIVIDAD",
+                bodega=bodega,
+                custodio=usr_k,
+                detalle=f"En línea sin registrar por {int(mins)} min",
+                max_muestra=10,
+            )
+        return False
+    except Exception:
+        return False
+def _enviar_gs_con_telemetria(fn_envio, *args, tx_id="", bodega="", custodio="", **kwargs):
+    import time as _t_hook
+    usr_k = str(custodio or st.session_state.get("usr_act", "anon")).strip().lower()
+    bod_k = str(bodega or st.session_state.get("bod_act", ""))
+    _log_preventivo_tx("TX_START", tx_id=tx_id, bodega=bod_k, custodio=usr_k)
+    t0 = _t_hook.perf_counter()
+    try:
+        resp = fn_envio(*args, **kwargs)
+        lat_ms = int((_t_hook.perf_counter() - t0) * 1000)
+        txt = str(resp or "").lower()
+        ocupada = ("ocupad" in txt) or ("429" in txt) or ("busy" in txt) or ("timeout" in txt)
+        if ocupada:
+            _log_preventivo_tx("ALERTA_GS_OCUPADA", tx_id=tx_id, bodega=bod_k, custodio=usr_k, lat_ms=lat_ms, detalle=str(resp)[:180])
+        elif lat_ms >= 3500:
+            _log_preventivo_tx("ALERTA_GS_LENTA", tx_id=tx_id, bodega=bod_k, custodio=usr_k, lat_ms=lat_ms, detalle="Latencia >= 3500 ms")
+        else:
+            _log_preventivo_tx("TX_OK", tx_id=tx_id, bodega=bod_k, custodio=usr_k, lat_ms=lat_ms)
+        st.session_state.setdefault("_last_tx_ts", {})[usr_k] = ahora_ec().isoformat()
+        st.session_state.setdefault("_inact_alert_sent", {})[usr_k] = False
+        return resp
+    except Exception as exc:
+        lat_ms = int((_t_hook.perf_counter() - t0) * 1000)
+        _log_preventivo_tx("ALERTA_GS_ERROR", tx_id=tx_id, bodega=bod_k, custodio=usr_k, lat_ms=lat_ms, detalle=str(exc)[:180])
+        raise
 def enviar_logs_a_gs(logs_pendientes):
     if not logs_pendientes:
         return 0, 0
@@ -1412,6 +1487,10 @@ def armar_payload_gs(reg, tx_id):
     er_v = norm_estado_rev(reg.get("Estado_Reverso", ""), q_v)
     dif_v = num_es(reg.get("DIFERENCIA", 0))
     est_v = norm_est(reg.get("ESTADO", ""))
+    if "CUARENTENA" in est_v.upper() or "AUTORIZAR" in est_v.upper():
+        est_v = "EN_REVISION" if dif_v != 0 else "CONCILIADO"
+    if dif_v != 0 and est_v.upper() == "CONCILIADO":
+        est_v = "EN_REVISION"
     ct_v = num_es(reg.get("COSTO TOTAL", 0), max_abs=1e11)
     cd_v = num_es(reg.get("COSTO DIF", 0), max_abs=1e11)
     er_txt = "" if er_v in ["", "NO_APLICA"] else str(er_v).strip()
@@ -1451,7 +1530,14 @@ def enviar_gs(reg, conocidos=None, modo_dup="omitir"):
             return True, "omitido", tx
         if modo_dup == "duplicar":
             tx_env = f"{tx}-DUP-{datetime.now().strftime('%H%M%S')}"
-    _fila_gs = armar_payload_gs(reg, tx_env)
+    try:
+        _ph_tx = st.session_state.get("_ph_tx_estado")
+        if _ph_tx is None:
+            _ph_tx = st.empty()
+            st.session_state["_ph_tx_estado"] = _ph_tx
+        _ph_tx.info(f"Espera, procesando transacción {tx_env or tx}...")
+    except Exception:
+        pass    _fila_gs = armar_payload_gs(reg, tx_env)
     payload = _fila_gs
     try:
         r = requests.post(
@@ -4170,3 +4256,12 @@ if "regs_respaldo_all" in globals() or "regs_respaldo_all" in locals():
         _render_bloque_v916_docs_y_reportes(_regs_hook, _bod_hook)
     except Exception as _e_hook:
         st.caption(f"Nota modulo docs/reportes: {_e_hook}")
+
+# === VISOR_LOGS_PREVENTIVOS ===
+if bool(globals().get('es_admin', False)):
+    _lp = st.session_state.get('logs_preventivos', [])
+    if _lp:
+        with st.expander(f'Telemetria preventiva GS / Inactividad ({len(_lp)} eventos)', expanded=False):
+            _df_lp = pd.DataFrame(_lp)
+            st.dataframe(_df_lp.tail(50), use_container_width=True)
+            st.download_button('Descargar logs preventivos CSV', _df_lp.to_csv(index=False).encode('utf-8-sig'), file_name='logs_preventivos_gs.csv', mime='text/csv', key='dl_logs_prev_csv')
