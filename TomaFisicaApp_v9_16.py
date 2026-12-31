@@ -4269,7 +4269,22 @@ if "regs_respaldo_all" in globals() or "regs_respaldo_all" in locals():
         _regs_hook = regs_respaldo_all if "regs_respaldo_all" in locals() else globals().get("regs_respaldo_all", [])
         _bod_hook = bod_norm if "bod_norm" in locals() else "TODAS"
         def _render_bloque_v916_docs_y_reportes(_regs, _bod):
-            st.info("Modulo docs/reportes en preparacion (pendiente de activar).")
+            with st.expander("Acta imprimible de cierre de inventario", expanded=False):
+                _c1, _c2, _c3 = st.columns(3)
+                _ciudad = _c1.text_input("Ciudad", value="Quito", key="acta_ciudad")
+                _periodo = _c2.text_input("Periodo", value=datetime.now().strftime("%Y-%m"), key="acta_periodo")
+                _custodio = _c3.text_input("Custodio responsable", value=str(st.session_state.get("usr_act", "")), key="acta_custodio")
+                _n_tx = len(_regs) if isinstance(_regs, list) else 0
+                _now = datetime.now()
+                _acta_html = f'<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Acta Cierre Inventario</title><style>body{{font-family:Arial,sans-serif;margin:40px;color:#111;line-height:1.5}}h2{{text-align:center;margin-bottom:24px}}.firmas{{display:flex;justify-content:space-between;margin-top:70px}}.firma{{width:30%;text-align:center;border-top:1px solid #111;padding-top:6px;font-size:12px}}@media print{{body{{margin:20px}}}}</style></head><body><h2>ACTA DE LEVANTAMIENTO Y CONCILIACIÓN DE INVENTARIO FÍSICO</h2><p>En la ciudad de <b>{html.escape(_ciudad)}</b>, a los <b>{_now.day}</b> días del mes de <b>{_now.strftime("%m")}</b> de <b>{_now.year}</b>, siendo las <b>{_now.strftime("%H:%M")}</b>, los abajo firmantes dejamos constancia de la ejecución del conteo físico correspondiente al período <b>{html.escape(_periodo)}</b>, Bodega <b>{html.escape(str(_bod))}</b>, registrado en <b>TomaFisicaApp v9.16</b>.</p><p><b>Alcance y trazabilidad:</b> se procesaron <b>{_n_tx}</b> transacciones (<code>ID_Tx</code>) con respaldo en hoja activa y registro de telemetría.</p><p><b>Diferencias y estados:</b> las diferencias detectadas quedaron clasificadas bajo estados canónicos y sujetas a revisión/autorización documentada. Los registros anulados o reversos no computan como conteo válido.</p><p><b>Conformidad:</b> el procedimiento se ejecutó conforme a los controles internos establecidos, sin perjuicio de ajustes posteriores respaldados por informe técnico.</p><div class="firmas"><div class="firma">Jefe de Logística / Admin</div><div class="firma">Custodio: {html.escape(_custodio or "_________________")}</div><div class="firma">Auditoría / Gerencia</div></div></body></html>'
+                st.download_button(
+                    "Descargar Acta Imprimible (HTML)",
+                    data=_acta_html.encode("utf-8"),
+                    file_name=f"Acta_Inventario_{str(_bod)}_{_now.strftime('%Y%m%d_%H%M')}.html",
+                    mime="text/html",
+                    use_container_width=True,
+                    key="btn_dl_acta_html",
+                )
 
         _render_bloque_v916_docs_y_reportes(_regs_hook, _bod_hook)
     except Exception as _e_hook:
